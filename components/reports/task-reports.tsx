@@ -215,7 +215,7 @@ export default function TaskReports({
   );
 }
 
-function StatusChip({ status }: { status: ServiceReport["status"] }) {
+export function StatusChip({ status }: { status: ServiceReport["status"] }) {
   const t = useT();
   const tone =
     status === "signed" ? "done" : status === "refused" ? "stuck" : status === "awaiting_customer" ? "warn" : "neutral";
@@ -254,6 +254,7 @@ function ReportEditor({
 
   const [draft, setDraft] = useState<ReportDraftInput>(() => ({
     visit_date: report.visit_date,
+    left_date: report.left_date,
     arrived_at: shortTime(report.arrived_at) || null,
     left_at: shortTime(report.left_at) || null,
     complaint: report.complaint,
@@ -633,28 +634,46 @@ function ReportForm({
         <p className="mt-1 text-ink-faint">{t("report.infoHint")}</p>
       </div>
 
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="col-span-2 sm:col-span-1">
-          <label className="label">{t("report.visitDate")}</label>
-          <DateInput className="input" value={draft.visit_date} onChange={(e) => set("visit_date", e.target.value)} />
-        </div>
+      <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="label">{t("report.arrived")}</label>
-          <input
-            type="time"
-            className="input"
-            value={draft.arrived_at ?? ""}
-            onChange={(e) => set("arrived_at", e.target.value || null)}
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_104px] gap-2">
+            <DateInput
+              className="input"
+              value={draft.visit_date}
+              onChange={(e) => {
+                const v = e.target.value;
+                set("visit_date", v);
+                if (draft.left_date && v && draft.left_date <= v) set("left_date", null);
+              }}
+            />
+            <input
+              type="time"
+              className="input min-w-0 px-2"
+              value={draft.arrived_at ?? ""}
+              onChange={(e) => set("arrived_at", e.target.value || null)}
+            />
+          </div>
         </div>
         <div>
           <label className="label">{t("report.left")}</label>
-          <input
-            type="time"
-            className="input"
-            value={draft.left_at ?? ""}
-            onChange={(e) => set("left_at", e.target.value || null)}
-          />
+          <div className="grid grid-cols-[minmax(0,1fr)_104px] gap-2">
+            <DateInput
+              className="input"
+              value={draft.left_date ?? draft.visit_date}
+              min={draft.visit_date}
+              onChange={(e) => {
+                const v = e.target.value;
+                set("left_date", v && v > draft.visit_date ? v : null);
+              }}
+            />
+            <input
+              type="time"
+              className="input min-w-0 px-2"
+              value={draft.left_at ?? ""}
+              onChange={(e) => set("left_at", e.target.value || null)}
+            />
+          </div>
         </div>
       </div>
 

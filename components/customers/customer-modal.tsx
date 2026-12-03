@@ -30,6 +30,7 @@ import CustomFields from "@/components/fields/CustomFields";
 import ServiceHistory from "./service-history";
 import HistoryFileButton from "./history-file-button";
 import CustomerAgreements from "./customer-agreements";
+import CustomerReports from "./customer-reports";
 import QrCode from "@/components/qr-code";
 import { customerQrValue } from "@/lib/qr";
 import { useAction } from "@/lib/use-action";
@@ -740,6 +741,13 @@ export default function CustomerModal({
           <div className="border-t border-surface-border pt-4">
             <p className="label">{t("customers.agreements")}</p>
             <CustomerAgreements customerId={cid!} />
+          </div>
+        )}
+
+        {!isNew && (
+          <div className="border-t border-surface-border pt-4">
+            <p className="label">{t("report.section")}</p>
+            <CustomerReports customerId={cid!} />
           </div>
         )}
 

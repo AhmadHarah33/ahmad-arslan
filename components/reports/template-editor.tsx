@@ -130,6 +130,7 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
         number: "SR-0000-0000",
         status: "draft",
         visit_date: new Date().toISOString().slice(0, 10),
+        left_date: null,
         arrived_at: "10:00",
         left_at: "11:30",
         visit_type: "repair",

@@ -26,6 +26,7 @@ type Supa = ReturnType<typeof createClient>;
 
 export type ReportDraftInput = {
   visit_date: string;
+  left_date: string | null;
   arrived_at: string | null;
   left_at: string | null;
   complaint: string;
@@ -64,8 +65,11 @@ function cleanDraft(d: ReportDraftInput, template: TemplateSnapshot) {
       answers[f.id] = v.slice(0, f.type === "text" ? 2000 : 60);
     }
   }
+  const isDate = (v: string | null | undefined): v is string => !!v && /^\d{4}-\d{2}-\d{2}$/.test(v);
+  const visit_date = isDate(d.visit_date) ? d.visit_date : new Date().toISOString().slice(0, 10);
   return {
-    visit_date: /^\d{4}-\d{2}-\d{2}$/.test(d.visit_date) ? d.visit_date : new Date().toISOString().slice(0, 10),
+    visit_date,
+    left_date: isDate(d.left_date) && d.left_date > visit_date ? d.left_date : null,
     arrived_at: time(d.arrived_at),
     left_at: time(d.left_at),
     complaint: text(d.complaint),

@@ -136,7 +136,8 @@ export interface ServiceReport {
   task_id: string;
   number: string | null;
   status: ReportStatus;
-  visit_date: string;
+  visit_date: string; // the day the engineer arrived
+  left_date: string | null; // the day they left; null = same day
   arrived_at: string | null;
   left_at: string | null;
   visit_type: VisitType;
@@ -169,7 +170,7 @@ export interface ServiceReport {
 
 // Everything except the token hash and signer details — what the app reads.
 export const REPORT_COLUMNS =
-  "id, task_id, number, status, visit_date, arrived_at, left_at, visit_type, complaint, findings, work_done, recommendations, result, checklist, template_id, template, answers, info, parts, engineer_id, engineer_name, engineer_signature, engineer_signed_at, customer_name, customer_title, customer_signature, customer_signed_at, customer_sign_method, customer_comment, sign_token_expires_at, link_sent_at, created_at, updated_at";
+  "id, task_id, number, status, visit_date, left_date, arrived_at, left_at, visit_type, complaint, findings, work_done, recommendations, result, checklist, template_id, template, answers, info, parts, engineer_id, engineer_name, engineer_signature, engineer_signed_at, customer_name, customer_title, customer_signature, customer_signed_at, customer_sign_method, customer_comment, sign_token_expires_at, link_sent_at, created_at, updated_at";
 
 export const REPORT_RESULTS: ReportResult[] = ["fixed", "partly_fixed", "waiting_part", "revisit", "not_fixed"];
 export const VISIT_TYPES: VisitType[] = ["repair", "maintenance", "installation", "warranty", "training", "other"];
@@ -206,6 +207,22 @@ export const SIGN_LINK_DAYS = 7;
 
 export function checklistFrom(labels: string[] | undefined): ChecklistItem[] {
   return (labels ?? []).map((label) => ({ label, done: false }));
+}
+
+// The visit as one line: "03.12.2026 · 10:00 – 11:30", or across days
+// "03.12.2026 10:00 → 05.12.2026 16:00 (3 gün)".
+export function visitSpan(
+  r: Pick<ServiceReport, "visit_date" | "left_date" | "arrived_at" | "left_at">,
+  fmt: (d: string) => string
+): string {
+  const a = shortTime(r.arrived_at);
+  const l = shortTime(r.left_at);
+  if (!r.left_date || r.left_date === r.visit_date) {
+    const times = [a, l].filter(Boolean).join(" – ");
+    return [fmt(r.visit_date), times].filter(Boolean).join(" · ");
+  }
+  const days = Math.round((Date.parse(r.left_date) - Date.parse(r.visit_date)) / 86400000) + 1;
+  return `${[fmt(r.visit_date), a].filter(Boolean).join(" ")} → ${[fmt(r.left_date), l].filter(Boolean).join(" ")} (${days} gün)`;
 }
 
 // "14:30:00" -> "14:30"

@@ -1,8 +1,8 @@
 import {
   RESULT_TR,
   reportTitle,
-  shortTime,
   visibleFields,
+  visitSpan,
   type ServiceReport,
   type TemplateField,
 } from "@/lib/reports";
@@ -37,7 +37,6 @@ export default function ReportDocument({
 }) {
   const info = report.info ?? {};
   const machine = [info.brand, info.model].filter(Boolean).join(" ");
-  const times = [shortTime(report.arrived_at), shortTime(report.left_at)].filter(Boolean).join(" – ");
   const checks = (report.checklist ?? []).filter((c) => c?.label);
 
   // The fields in the template's order. Long text gets its own block; short
@@ -112,7 +111,7 @@ export default function ReportDocument({
           <tbody>
             <Row label="Cihaz" value={machine} />
             <Row label="Seri no" value={info.serial} />
-            <Row label="Saat" value={times} />
+            <Row label="Ziyaret" value={visitSpan(report, formatDate)} />
           </tbody>
         </table>
       </div>
