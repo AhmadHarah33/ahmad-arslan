@@ -1,0 +1,251 @@
+import {
+  RESULT_TR,
+  reportTitle,
+  shortTime,
+  visibleFields,
+  type ServiceReport,
+  type TemplateField,
+} from "@/lib/reports";
+import { formatDate } from "@/lib/dates";
+
+// The service report as the customer sees it: on paper, in the PDF and on the
+// signing page. Plain markup with fixed colours (no theme tokens), so it prints
+// the same in light and dark mode. Turkish, like the other printed documents.
+
+export function stamp(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Intl.DateTimeFormat("tr-TR", {
+    timeZone: "Europe/Istanbul",
+    day: "2-digit",
+    month: "2-digit",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(iso));
+}
+
+export default function ReportDocument({
+  report,
+  companyName,
+  companyPhone,
+  companyAddress,
+}: {
+  report: ServiceReport;
+  companyName: string;
+  companyPhone?: string;
+  companyAddress?: string;
+}) {
+  const info = report.info ?? {};
+  const machine = [info.brand, info.model].filter(Boolean).join(" ");
+  const times = [shortTime(report.arrived_at), shortTime(report.left_at)].filter(Boolean).join(" – ");
+  const checks = (report.checklist ?? []).filter((c) => c?.label);
+
+  // The fields in the template's order. Long text gets its own block; short
+  // answers (yes/no, numbers, choices) that follow each other share a table.
+  const blocks: ({ kind: "text"; title: string; text: string } | { kind: "short"; rows: [string, string][] })[] = [];
+  const shortValue = (f: TemplateField): string => {
+    if (f.id === "result") return RESULT_TR[report.result] ?? "";
+    const v = report.answers?.[f.id];
+    if (f.type === "yesno") return v === true ? "Evet" : v === false ? "Hayır" : "";
+    if (typeof v !== "string" || !v.trim()) return "";
+    return f.type === "number" && f.unit ? `${v} ${f.unit}` : v;
+  };
+  for (const f of visibleFields(report.template)) {
+    const isShort = f.id === "result" || f.type === "yesno" || f.type === "number" || f.type === "choice";
+    if (isShort) {
+      const v = shortValue(f);
+      if (!v) continue;
+      const last = blocks[blocks.length - 1];
+      if (last?.kind === "short") last.rows.push([f.label, v]);
+      else blocks.push({ kind: "short", rows: [[f.label, v]] });
+    } else {
+      const text = f.type === "builtin" ? String((report as any)[f.id] ?? "") : String(report.answers?.[f.id] ?? "");
+      if (text.trim()) blocks.push({ kind: "text", title: f.label, text });
+    }
+  }
+
+  const banner =
+    report.status === "draft"
+      ? "TASLAK — henüz imzalanmadı"
+      : report.status === "awaiting_customer"
+      ? "Müşteri imzası bekleniyor"
+      : report.status === "refused"
+      ? "Müşteri tarafından imzalanmadı"
+      : null;
+
+  return (
+    // lang="tr" so CSS uppercase writes İ/I correctly ("MÜŞTERİ", not "MÜŞTERI").
+    <article lang="tr" className="bg-white text-[#1f2430]">
+      <header className="relative mb-5 flex items-start justify-between border-b-2 border-[#323490] pb-4">
+        <span
+          aria-hidden="true"
+          className="absolute -bottom-[2px] left-0 h-[5px] w-14 bg-[#BED631] [print-color-adjust:exact]"
+        />
+        <div>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/brand/mars-med-dent-logo.webp" alt={companyName} className="mb-1.5 h-11 w-auto" />
+          {companyPhone && <p className="text-sm">{companyPhone}</p>}
+          {companyAddress && <p className="text-sm">{companyAddress}</p>}
+        </div>
+        <div className="text-right text-sm">
+          <p className="text-base font-bold">{reportTitle(report.template)}</p>
+          <p className="font-mono font-semibold text-[#323490]">{report.number ?? "—"}</p>
+          <p>{formatDate(report.visit_date)}</p>
+        </div>
+      </header>
+
+      {banner && (
+        <p className="mb-4 rounded border border-dashed border-gray-400 px-3 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-600">
+          {banner}
+        </p>
+      )}
+
+      <div className="mb-5 grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
+        <table className="w-full">
+          <tbody>
+            <Row label="Müşteri" value={info.customer} />
+            <Row label="Yetkili" value={info.contact_person} />
+            <Row label="Şehir" value={info.city} />
+          </tbody>
+        </table>
+        <table className="w-full">
+          <tbody>
+            <Row label="Cihaz" value={machine} />
+            <Row label="Seri no" value={info.serial} />
+            <Row label="Saat" value={times} />
+          </tbody>
+        </table>
+      </div>
+
+      {blocks.map((b, i) =>
+        b.kind === "text" ? (
+          <Section key={i} title={b.title}>
+            {b.text}
+          </Section>
+        ) : (
+          <table key={i} className="mb-4 w-full text-sm">
+            <tbody>
+              {b.rows.map(([label, value]) => (
+                <tr key={label} className="border-b border-gray-100">
+                  <td className="w-1/2 py-1.5 pr-3 align-top font-medium text-gray-500">{label}</td>
+                  <td className="py-1.5">{value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )
+      )}
+
+      {report.parts?.length > 0 && (
+        <div className="mb-4">
+          <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">Kullanılan parçalar</h3>
+          <table className="w-full text-sm">
+            <tbody>
+              {report.parts.map((p, i) => (
+                <tr key={i} className="border-b border-gray-100">
+                  <td className="py-1">{p.name}</td>
+                  <td className="w-16 py-1 text-right">× {p.quantity}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+
+      {checks.length > 0 && (
+        <div className="mb-4">
+          <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">Kontrol listesi</h3>
+          <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
+            {checks.map((c, i) => (
+              <li key={i} className="flex items-start gap-2">
+                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-gray-500 text-[11px] leading-none">
+                  {c.done ? "✓" : ""}
+                </span>
+                {c.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      <div className="mt-8 grid grid-cols-2 gap-8 text-sm [break-inside:avoid]">
+        <SignatureBox
+          label="Servis mühendisi"
+          name={report.engineer_name}
+          image={report.engineer_signature}
+          when={report.engineer_signed_at}
+        />
+        <SignatureBox
+          label="Müşteri"
+          name={[report.customer_name, report.customer_title].filter(Boolean).join(" · ")}
+          image={report.status === "signed" ? report.customer_signature : null}
+          when={report.status === "signed" || report.status === "refused" ? report.customer_signed_at : null}
+          note={
+            report.status === "signed" && report.customer_sign_method === "link"
+              ? "Bağlantı üzerinden elektronik olarak imzalandı"
+              : report.status === "refused"
+              ? `İmzalanmadı: ${report.customer_comment}`
+              : null
+          }
+        />
+      </div>
+      {report.status === "signed" && report.customer_comment && (
+        <p className="mt-3 text-xs text-gray-600">
+          <span className="font-semibold">Müşteri notu:</span> {report.customer_comment}
+        </p>
+      )}
+
+      <footer className="mt-8 border-t pt-3 text-xs text-gray-500">
+        {companyName} · {report.number ?? ""} · Mars Technical
+      </footer>
+    </article>
+  );
+}
+
+function Row({ label, value }: { label: string; value?: string }) {
+  return (
+    <tr className="border-b border-gray-100">
+      <td className="w-24 py-1.5 pr-3 align-top font-medium text-gray-500">{label}</td>
+      <td className="py-1.5">{value || "—"}</td>
+    </tr>
+  );
+}
+
+function Section({ title, children }: { title: string; children: string }) {
+  if (!children?.trim()) return null;
+  return (
+    <div className="mb-4">
+      <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">{title}</h3>
+      <p className="whitespace-pre-wrap text-sm">{children}</p>
+    </div>
+  );
+}
+
+function SignatureBox({
+  label,
+  name,
+  image,
+  when,
+  note,
+}: {
+  label: string;
+  name: string;
+  image: string | null;
+  when: string | null;
+  note?: string | null;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex h-20 items-end border-b border-gray-400">
+        {image && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={image} alt={`${label} imzası`} className="max-h-20 w-auto" />
+        )}
+      </div>
+      <p className="text-xs text-gray-500">{label} imzası</p>
+      {name && <p className="font-medium">{name}</p>}
+      {when && <p className="text-xs text-gray-500">{stamp(when)}</p>}
+      {note && <p className="text-xs text-gray-500">{note}</p>}
+    </div>
+  );
+}

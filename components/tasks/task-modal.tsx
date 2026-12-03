@@ -35,6 +35,7 @@ import { upsertFieldValue } from "@/app/(app)/fields/actions";
 import CustomFields from "@/components/fields/CustomFields";
 import TaskParts, { draftPartsTotal, type DraftPart } from "./task-parts";
 import DownloadPdfButton from "./download-pdf-button";
+import TaskReports from "@/components/reports/task-reports";
 import ComboSelect from "@/components/combo-select";
 import { formatAmount, sanitizeAmount } from "@/lib/money";
 import { createCity, createModel } from "@/app/(app)/catalog/actions";
@@ -472,6 +473,12 @@ export default function TaskModal({
               setAssignees={setAssignees}
             />
           </div>
+
+          {!isNew && (
+            <div className={`order-[5] ${sectionCard}`}>
+              <TaskReports taskId={current!.id} editable={editable} />
+            </div>
+          )}
 
           {(createdTask ||
             (!isNew && current!.status === "pending_approval") ||

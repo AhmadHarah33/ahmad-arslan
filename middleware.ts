@@ -58,6 +58,7 @@ export async function middleware(request: NextRequest) {
 export const config = {
   // Run on everything except static assets and the PWA service worker files.
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|workbox-.*|icons/.*|brand/.*|bg/.*|.*\\.png$).*)",
+    // sign/ is the public page customers open from a signature link (no login).
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|workbox-.*|icons/.*|brand/.*|bg/.*|sign/.*|.*\\.png$).*)",
   ],
 };

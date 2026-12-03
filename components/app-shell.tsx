@@ -9,6 +9,7 @@ import { isHead } from "@/lib/permissions";
 import { useT } from "@/lib/i18n/provider";
 import { roleKey } from "@/lib/i18n/roles";
 import CommandPalette from "@/components/search/command-palette";
+import NotificationsBell from "@/components/notifications-bell";
 import Toaster from "@/components/toaster";
 import { Avatar } from "@/components/avatar";
 import { profileImageUrl } from "@/lib/storage";
@@ -25,6 +26,7 @@ import {
   IconLogout,
   IconMoon,
   IconNotes,
+  IconFileDescription,
   IconPackage,
   IconSearch,
   IconSettings,
@@ -134,6 +136,7 @@ export default function AppShell({
     ...(isHead(profile)
       ? ([
           { href: "/notes", key: "nav.notes", icon: NotesIcon },
+          { href: "/report-templates", key: "nav.reportTemplates", icon: TemplatesIcon },
           { href: "/admin", key: "nav.team", icon: TeamIcon },
         ] as const)
       : []),
@@ -320,6 +323,7 @@ export default function AppShell({
 
                 {/* Bottom: light/dark, settings, account */}
                 <div className="flex flex-col gap-1 border-t border-surface-border pt-2">
+                  <NotificationsBell variant="row" label={railOpen ? t("notif.title") : undefined} />
                   <SidebarLink
                     link={{
                       label: mode === "dark" ? t("shell.light") : t("shell.dark"),
@@ -417,6 +421,7 @@ export default function AppShell({
               <MarsWordmark size={16} />
             </Link>
             <div className="flex items-center gap-2">
+              <NotificationsBell variant="icon" />
               <button
                 onClick={() => setSearchOpen(true)}
                 aria-label={t("shell.search")}
@@ -540,6 +545,10 @@ function PartsIcon(p: React.SVGProps<SVGSVGElement>) {
 function CatalogIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconBook2 stroke={1.8} {...(p as object)} />;
 }
+function TemplatesIcon(p: React.SVGProps<SVGSVGElement>) {
+  return <IconFileDescription stroke={1.8} {...(p as object)} />;
+}
+
 function NotesIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconNotes stroke={1.8} {...(p as object)} />;
 }

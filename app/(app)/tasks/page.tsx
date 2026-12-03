@@ -11,7 +11,7 @@ const DONE_WINDOW_DAYS = 60;
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams?: { new?: string; all?: string };
+  searchParams?: { new?: string; all?: string; task?: string };
 }) {
   const profile = await requireProfile();
 
@@ -64,6 +64,13 @@ export default async function TasksPage({
   ]);
 
   const taskList = normalizeTasks(tasks);
+  // A notification can point at a task outside the loaded window (finished
+  // long ago): fetch that one too so it can open.
+  const wanted = searchParams?.task;
+  if (wanted && /^[0-9a-f-]{36}$/i.test(wanted) && !taskList.some((x) => x.id === wanted)) {
+    const { data: extra } = await supabase.from("tasks").select(TASK_SELECT).eq("id", wanted);
+    taskList.push(...normalizeTasks(extra));
+  }
 
   // The comment thread went away with the Activity section; the board's list
   // view still takes the shape, so hand it an empty map rather than querying
@@ -78,6 +85,7 @@ export default async function TasksPage({
   return (
     <TasksBoard
       openNewOnMount={searchParams?.new === "1"}
+      openTaskId={searchParams?.task}
       profile={profile}
       initialTasks={taskList}
       engineers={(engineers ?? []) as Profile[]}

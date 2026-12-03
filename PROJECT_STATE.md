@@ -298,3 +298,31 @@ backup-first routine).
   enforced by the `agreements_paid_needs_receipt` check (NOT VALID, so old rows are untouched) and by
   `setPaymentStatus`. A paid agreement's receipt can't be replaced/removed until it is marked unpaid.
 - **Abdulmuin = head** via the migration (matched by e-mail). Roles are otherwise managed in /admin.
+
+## Service reports (servis raporu) + signature links + notifications — added 2026-12-02
+Migration `20261202000000_service_reports.sql` (additive; applied to live on 2026-12-02 after a backup).
+- **One report per visit**, inside the task window ("Service reports"). Draft → engineer signs
+  (number `SR-YYYY-NNNN` issued by the DB, content frozen) → customer signs on the engineer's phone
+  **or** through a private link → locked. "Not accepted" (with reason) is also a final state.
+  The lock and numbering live in the `service_report_guard` trigger, so no path can bypass them.
+- Report copies customer/machine (`info`) and parts (`parts`) at signing time, so it stays true
+  even if the records change later.
+- **Signature link**: `/sign/<token>` — public (excluded in `middleware.ts`), no login. Only the
+  SHA-256 of the token is stored; valid 7 days; "Send link" makes a new one (old stops working).
+  Engineer shares it via a prefilled WhatsApp message (`wa.me`) or copy. Runs server-side with the
+  service role (`lib/supabase/admin.ts`, fetch set to no-store).
+- **Notifications** (`notifications` table + bell in the shell): written by a trigger when a
+  customer answers through the link; sent to the report's engineer, the task's assignees, head(s)
+  and organizer. Bell polls every 60 s; clicking opens `/tasks?task=<id>`.
+- Printed/PDF report: `/print/report/[id]`, `/api/reports/[id]/pdf`; shared markup in
+  `components/reports/report-document.tsx` (Turkish, fixed colours).
+- Not done yet: photos on reports, reminders for unsigned links, requiring a signed report before
+  a task can be Done, converting old "Rapor" uploads.
+
+### Report templates — added 2026-12-03
+- Table `report_templates` (migration `20261203000000_report_templates.sql`, applied to live after backup `backups/mars-20261203-103702.sql`). Kinds: `repair` (Servis Raporu), `installation` (Kurulum Raporu), `agreement` (periodic/yearly maintenance, with checklist). Agreement templates list `model_ids`; empty = general one.
+- Only the head edits (RLS `is_head()` + server check). Page `/report-templates` (sidebar link for head only): rename/reorder/hide the standard fields (work_done can't be hidden), add own fields (text, yes/no, number+unit, choice), checklist items, machine models, live preview, duplicate.
+- A report keeps a copy of its template (`service_reports.template`, `answers` for custom fields, `template_id` without FK so deleting a template never touches locked reports). Frozen after the engineer signs.
+- "+ New report" asks which template; agreement-visit tasks suggest the agreement template made for the task's model.
+- Printed result ("Sonuç") is plain text now; checklist only prints when the template has one.
+- Note: `scripts/backup.sh` fails to rotate old off-PC copies because of the space in "MARS TST" (rm errors); the backup itself is fine.

@@ -1,0 +1,227 @@
+// Service reports: shared types and fixed lists. Free of browser and server
+// code so the task screen, the printed report and the public signing page all
+// use the same rules.
+
+export type ReportStatus = "draft" | "awaiting_customer" | "signed" | "refused";
+export type ReportResult = "fixed" | "partly_fixed" | "waiting_part" | "revisit" | "not_fixed";
+export type VisitType = "installation" | "maintenance" | "repair" | "warranty" | "training" | "other";
+
+export interface ReportInfo {
+  customer?: string;
+  contact_person?: string;
+  contact_info?: string;
+  city?: string;
+  brand?: string;
+  model?: string;
+  serial?: string;
+  task_title?: string;
+}
+
+export interface ReportPart {
+  name: string;
+  quantity: number;
+}
+
+export interface ChecklistItem {
+  label: string;
+  done: boolean;
+}
+
+// ---------- templates ----------
+export type TemplateKind = "installation" | "repair" | "agreement";
+export const TEMPLATE_KINDS: TemplateKind[] = ["repair", "installation", "agreement"];
+export type BuiltinField = "complaint" | "findings" | "work_done" | "result" | "recommendations";
+export const BUILTIN_FIELDS: BuiltinField[] = ["complaint", "findings", "work_done", "result", "recommendations"];
+export type CustomFieldType = "text" | "yesno" | "number" | "choice";
+export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["text", "yesno", "number", "choice"];
+
+export interface TemplateField {
+  id: string; // builtin name, or "f_…" for the head's own fields
+  type: "builtin" | CustomFieldType;
+  label: string;
+  hidden?: boolean;
+  unit?: string; // number
+  options?: string[]; // choice
+}
+
+// What a report keeps of its template.
+export interface TemplateSnapshot {
+  kind?: TemplateKind;
+  name?: string;
+  fields?: TemplateField[];
+  checklist?: string[];
+}
+
+export interface ReportTemplate {
+  id: string;
+  kind: TemplateKind;
+  name: string;
+  fields: TemplateField[];
+  checklist: string[];
+  model_ids: string[];
+  position: number;
+  updated_at: string;
+}
+
+export const TEMPLATE_COLUMNS = "id, kind, name, fields, checklist, model_ids, position, updated_at";
+
+export type AnswerValue = string | boolean;
+
+// Reports made before templates existed (and the fallback) look like this.
+export const DEFAULT_FIELDS: TemplateField[] = [
+  { id: "complaint", type: "builtin", label: "Müşteri şikayeti" },
+  { id: "findings", type: "builtin", label: "Tespit (Teşhis)" },
+  { id: "work_done", type: "builtin", label: "Yapılan işlem (Çözüm)" },
+  { id: "result", type: "builtin", label: "Sonuç" },
+  { id: "recommendations", type: "builtin", label: "Öneriler / notlar" },
+];
+
+export function templateFields(t: TemplateSnapshot | null | undefined): TemplateField[] {
+  return Array.isArray(t?.fields) && t!.fields!.length ? t!.fields! : DEFAULT_FIELDS;
+}
+
+export function visibleFields(t: TemplateSnapshot | null | undefined): TemplateField[] {
+  return templateFields(t).filter((f) => !f.hidden || f.id === "work_done");
+}
+
+export function reportTitle(t: TemplateSnapshot | null | undefined): string {
+  return t?.name?.trim() || "Servis Raporu";
+}
+
+export const KIND_VISIT: Record<TemplateKind, VisitType> = {
+  installation: "installation",
+  repair: "repair",
+  agreement: "maintenance",
+};
+
+// Turn the head's edits into a clean template: built-ins always present once,
+// work_done never hidden, custom fields well-formed.
+export function cleanTemplate(input: { name: string; fields: TemplateField[]; checklist: string[] }) {
+  const seen = new Set<string>();
+  const fields: TemplateField[] = [];
+  for (const f of input.fields ?? []) {
+    if (!f || typeof f.id !== "string" || seen.has(f.id)) continue;
+    const label = String(f.label ?? "").trim().slice(0, 120);
+    if (f.type === "builtin") {
+      if (!BUILTIN_FIELDS.includes(f.id as BuiltinField)) continue;
+      fields.push({
+        id: f.id,
+        type: "builtin",
+        label: label || DEFAULT_FIELDS.find((d) => d.id === f.id)!.label,
+        ...(f.hidden && f.id !== "work_done" ? { hidden: true } : {}),
+      });
+    } else if (CUSTOM_FIELD_TYPES.includes(f.type as CustomFieldType) && /^f_[a-z0-9_]{1,30}$/.test(f.id)) {
+      if (!label) continue;
+      const out: TemplateField = { id: f.id, type: f.type, label };
+      if (f.type === "number" && f.unit?.trim()) out.unit = f.unit.trim().slice(0, 20);
+      if (f.type === "choice") {
+        out.options = (f.options ?? []).map((o) => String(o).trim().slice(0, 60)).filter(Boolean).slice(0, 20);
+        if (out.options.length === 0) continue;
+      }
+      fields.push(out);
+    } else continue;
+    seen.add(f.id);
+  }
+  for (const d of DEFAULT_FIELDS) if (!seen.has(d.id)) fields.push({ ...d, hidden: d.id !== "work_done" });
+  if (fields.length > 60) fields.length = 60;
+  const checklist = (input.checklist ?? [])
+    .map((c) => String(c ?? "").trim().slice(0, 160))
+    .filter(Boolean)
+    .slice(0, 80);
+  return { name: String(input.name ?? "").trim().slice(0, 120), fields, checklist };
+}
+
+export interface ServiceReport {
+  id: string;
+  task_id: string;
+  number: string | null;
+  status: ReportStatus;
+  visit_date: string;
+  arrived_at: string | null;
+  left_at: string | null;
+  visit_type: VisitType;
+  complaint: string;
+  findings: string;
+  work_done: string;
+  recommendations: string;
+  result: ReportResult;
+  checklist: ChecklistItem[];
+  template_id: string | null;
+  template: TemplateSnapshot;
+  answers: Record<string, AnswerValue>;
+  info: ReportInfo;
+  parts: ReportPart[];
+  engineer_id: string | null;
+  engineer_name: string;
+  engineer_signature: string | null;
+  engineer_signed_at: string | null;
+  customer_name: string;
+  customer_title: string;
+  customer_signature: string | null;
+  customer_signed_at: string | null;
+  customer_sign_method: "on_site" | "link" | null;
+  customer_comment: string;
+  sign_token_expires_at: string | null;
+  link_sent_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+// Everything except the token hash and signer details — what the app reads.
+export const REPORT_COLUMNS =
+  "id, task_id, number, status, visit_date, arrived_at, left_at, visit_type, complaint, findings, work_done, recommendations, result, checklist, template_id, template, answers, info, parts, engineer_id, engineer_name, engineer_signature, engineer_signed_at, customer_name, customer_title, customer_signature, customer_signed_at, customer_sign_method, customer_comment, sign_token_expires_at, link_sent_at, created_at, updated_at";
+
+export const REPORT_RESULTS: ReportResult[] = ["fixed", "partly_fixed", "waiting_part", "revisit", "not_fixed"];
+export const VISIT_TYPES: VisitType[] = ["repair", "maintenance", "installation", "warranty", "training", "other"];
+
+// Turkish wording for the documents the customer sees (printed report and the
+// signing page), in the same voice as the existing printed reports.
+export const RESULT_TR: Record<ReportResult, string> = {
+  fixed: "Arıza giderildi",
+  partly_fixed: "Kısmen giderildi",
+  waiting_part: "Parça bekleniyor",
+  revisit: "Tekrar ziyaret gerekli",
+  not_fixed: "Giderilemedi",
+};
+
+export const VISIT_TYPE_TR: Record<VisitType, string> = {
+  installation: "Kurulum",
+  maintenance: "Periyodik bakım",
+  repair: "Arıza / onarım",
+  warranty: "Garanti",
+  training: "Eğitim",
+  other: "Diğer",
+};
+
+// Result colour on chips: the board's tone tokens.
+export const RESULT_TONE: Record<ReportResult, "done" | "warn" | "stuck" | "progress"> = {
+  fixed: "done",
+  partly_fixed: "warn",
+  waiting_part: "warn",
+  revisit: "progress",
+  not_fixed: "stuck",
+};
+
+export const SIGN_LINK_DAYS = 7;
+
+export function checklistFrom(labels: string[] | undefined): ChecklistItem[] {
+  return (labels ?? []).map((label) => ({ label, done: false }));
+}
+
+// "14:30:00" -> "14:30"
+export function shortTime(t: string | null | undefined): string {
+  return t ? t.slice(0, 5) : "";
+}
+
+// A phone number from the free-text contact field, digits only, ready for a
+// wa.me link. Turkish numbers written as 05xx… get the 90 country code.
+export function whatsappNumber(contact: string | undefined): string {
+  if (!contact) return "";
+  const m = contact.match(/\+?\d[\d\s().-]{8,}\d/);
+  if (!m) return "";
+  let d = m[0].replace(/\D/g, "");
+  if (d.startsWith("00")) d = d.slice(2);
+  if (d.startsWith("0") && d.length === 11) d = "90" + d.slice(1);
+  if (d.length === 10 && d.startsWith("5")) d = "90" + d;
+  return d;
+}

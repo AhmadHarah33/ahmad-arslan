@@ -11,5 +11,9 @@ export function createAdminClient() {
   }
   return createClient(supabaseServerUrl(), key, {
     auth: { autoRefreshToken: false, persistSession: false },
+    // Next.js caches fetch() in server code by default. This client has no
+    // cookies to make a page dynamic (the public /sign page), so without this
+    // a signed report kept showing its old "waiting" state.
+    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store" }) },
   });
 }

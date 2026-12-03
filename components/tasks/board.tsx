@@ -94,6 +94,7 @@ type TaskFilter = "all" | "mine" | "high" | "done" | "open" | "stuck";
 
 export default function TasksBoard({
   openNewOnMount = false,
+  openTaskId,
   profile,
   initialTasks,
   engineers,
@@ -107,6 +108,8 @@ export default function TasksBoard({
 }: {
   // Dashboard "New task" quick action links to /tasks?new=1.
   openNewOnMount?: boolean;
+  // /tasks?task=<id> (a notification) opens that task's window.
+  openTaskId?: string;
   profile: Profile;
   initialTasks: Task[];
   engineers: Engineer[];
@@ -138,6 +141,14 @@ export default function TasksBoard({
     task: Task | null;
     status: TaskStatus;
   }>({ open: openNewOnMount, task: null, status: "todo" });
+  // Re-runs when a notification links here again while the board is already
+  // open (client navigation keeps this component mounted).
+  useEffect(() => {
+    if (!openTaskId) return;
+    const found = initialTasks.find((x) => x.id === openTaskId);
+    if (found) setModal({ open: true, task: found, status: found.status });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openTaskId, initialTasks]);
   // Mobile-only "⋯" menu on a card: edit, or move to another column.
   const [actionSheet, setActionSheet] = useState<{
     task: Task;

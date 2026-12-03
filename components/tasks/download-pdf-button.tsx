@@ -7,14 +7,23 @@ import { toastErr } from "@/lib/toast";
 // Fetches the PDF instead of a plain <a download> link, because a plain link
 // can't report a failed render (missing Chromium install, a crashed page) —
 // it just does nothing and leaves the user guessing.
-export default function DownloadPdfButton({ taskId }: { taskId: string }) {
+export default function DownloadPdfButton({
+  taskId,
+  url,
+  label,
+}: {
+  taskId: string;
+  // Another PDF route (a service report); defaults to the task's own report.
+  url?: string;
+  label?: string;
+}) {
   const t = useT();
   const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 
   async function download() {
     setState("busy");
     try {
-      const res = await fetch(`/api/tasks/${taskId}/pdf`);
+      const res = await fetch(url ?? `/api/tasks/${taskId}/pdf`);
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         throw new Error(body?.error || "Could not generate the PDF.");
@@ -24,16 +33,16 @@ export default function DownloadPdfButton({ taskId }: { taskId: string }) {
       const filename = match ? decodeURIComponent(match[1]) : `task-${taskId}.pdf`;
 
       const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
+      const blobUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = url;
+      a.href = blobUrl;
       a.download = filename;
       a.style.display = "none";
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
       // Revoking immediately can cancel the save in some browsers.
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      setTimeout(() => URL.revokeObjectURL(blobUrl), 2000);
       setState("idle");
     } catch (e) {
       setState("failed");
@@ -52,7 +61,7 @@ export default function DownloadPdfButton({ taskId }: { taskId: string }) {
         ? t("task.pdfPreparing")
         : state === "failed"
         ? t("task.pdfFailedRetry")
-        : `⭳ ${t("task.downloadReport")}`}
+        : `⭳ ${label ?? t("task.downloadReport")}`}
     </button>
   );
 }
