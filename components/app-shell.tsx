@@ -11,6 +11,7 @@ import { roleKey } from "@/lib/i18n/roles";
 import CommandPalette from "@/components/search/command-palette";
 import NotificationsBell from "@/components/notifications-bell";
 import Toaster from "@/components/toaster";
+import MobileDrawer from "@/components/mobile-drawer";
 import { Avatar } from "@/components/avatar";
 import { profileImageUrl } from "@/lib/storage";
 import { applyTheme } from "@/lib/theme";
@@ -21,6 +22,7 @@ import { MarsTile, MarsWordmark } from "@/components/mars-mark";
 import { DesktopSidebar, Sidebar, SidebarLink } from "@/components/ui/sidebar";
 import {
   IconBook2,
+  IconClockPlus,
   IconHome,
   IconLayoutKanban,
   IconLogout,
@@ -44,10 +46,12 @@ const NAV = [
   { href: "/agreements", key: "nav.agreements", icon: AgreementsIcon },
   { href: "/spare-parts", key: "nav.parts", icon: PartsIcon },
   { href: "/catalog", key: "nav.catalog", icon: CatalogIcon },
+  { href: "/overtime", key: "nav.overtime", icon: OvertimeIcon },
 ] as const;
 
-// Pages that get a slot in the phone's bottom bar.
-const MOBILE_TABS: string[] = ["/", "/tasks", "/agreements", "/customers", "/spare-parts", "/catalog"];
+// Pages that get a slot in the phone's bottom bar (icons only). Everything
+// else is in the side menu (swipe left, or tap the avatar).
+const MOBILE_TABS: string[] = ["/", "/tasks", "/agreements", "/customers", "/spare-parts"];
 
 export default function AppShell({
   profile,
@@ -149,12 +153,19 @@ export default function AppShell({
       <Link
         key={href}
         href={href}
-        className={`flex flex-col items-center gap-[3px] py-1.5 text-[10px] ${
-          active(href) ? "font-bold text-ink" : "font-medium text-ink-faint"
+        aria-label={t(item.key)}
+        aria-current={active(href) ? "page" : undefined}
+        className={`relative flex h-12 items-center justify-center transition-colors ${
+          active(href) ? "text-ink" : "text-ink-faint"
         }`}
       >
-        <item.icon className="h-[22px] w-[22px]" />
-        {t(item.key)}
+        <item.icon className="h-[25px] w-[25px]" />
+        <span
+          aria-hidden
+          className={`absolute bottom-1 h-1 w-1 rounded-full bg-ink transition-all duration-300 ${
+            active(href) ? "scale-100 opacity-100" : "scale-0 opacity-0"
+          }`}
+        />
       </Link>
     );
   };
@@ -429,74 +440,20 @@ export default function AppShell({
               >
                 <SearchIcon className="h-5 w-5" />
               </button>
-              <div className="relative">
-                <button
-                  onClick={() => setMoreOpen((v) => !v)}
-                  aria-haspopup="menu"
-                  aria-expanded={moreOpen}
-                  aria-label={t("shell.settings")}
-                  className="block rounded-full"
-                >
-                  <Avatar
-                    id={profile.id}
-                    name={profile.full_name || profile.first_name || "User"}
-                    src={profileImageUrl(profile.avatar_path)}
-                    size={44}
-                  />
-                </button>
-                {moreOpen && (
-                  <>
-                    <div className="fixed inset-0 z-30" onClick={() => setMoreOpen(false)} />
-                    <div
-                      role="menu"
-                      className="card glass-strong animate-pop absolute right-0 top-full z-40 mt-2 w-56 overflow-hidden rounded-2xl py-1"
-                    >
-                      {nav
-                        .filter((n) => !MOBILE_TABS.includes(n.href))
-                        .map((item) => (
-                          <Link
-                            key={item.href}
-                            href={item.href}
-                            role="menuitem"
-                            onClick={() => setMoreOpen(false)}
-                            className="flex items-center gap-2.5 px-3 py-2.5 text-sm text-ink transition hover:bg-surface-soft"
-                          >
-                            <item.icon className="h-4 w-4" />
-                            {t(item.key)}
-                          </Link>
-                        ))}
-                      <div className="my-1 border-t border-surface-border" />
-                      <button
-                        role="menuitem"
-                        onClick={() => pickMode(mode === "dark" ? "light" : "dark")}
-                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-ink transition hover:bg-surface-soft"
-                      >
-                        {mode === "dark" ? <SunIcon className="h-4 w-4" /> : <MoonIcon className="h-4 w-4" />}
-                        {t("misc.toggleDark")}
-                      </button>
-                      <button
-                        role="menuitem"
-                        onClick={() => {
-                          setMoreOpen(false);
-                          openSettings();
-                        }}
-                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-ink transition hover:bg-surface-soft"
-                      >
-                        <GearIcon className="h-4 w-4" />
-                        {t("shell.settings")}
-                      </button>
-                      <button
-                        role="menuitem"
-                        onClick={signOut}
-                        className="flex w-full items-center gap-2.5 px-3 py-2.5 text-sm text-red-600 transition hover:bg-surface-soft"
-                      >
-                        <SignOutIcon className="h-4 w-4" />
-                        {t("shell.signOut")}
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
+              <button
+                onClick={() => setMoreOpen(true)}
+                aria-haspopup="dialog"
+                aria-expanded={moreOpen}
+                aria-label={t("shell.menu")}
+                className="block rounded-full"
+              >
+                <Avatar
+                  id={profile.id}
+                  name={profile.full_name || profile.first_name || "User"}
+                  src={profileImageUrl(profile.avatar_path)}
+                  size={44}
+                />
+              </button>
             </div>
           </header>
 
@@ -511,14 +468,27 @@ export default function AppShell({
         </div>
       </div>
 
-      {/* Mobile bottom tab bar: every main page. Team (head only) lives in the
-          avatar menu up top. */}
+      {/* Mobile bottom tab bar: the five main pages, icons only. */}
       <nav
-        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 items-center border-t border-surface-border bg-surface/95 px-1 pt-1.5 backdrop-blur md:hidden"
+        className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t border-surface-border bg-surface/95 px-1 pt-1.5 backdrop-blur md:hidden"
         style={{ paddingBottom: "calc(0.5rem + env(safe-area-inset-bottom))" }}
       >
         {MOBILE_TABS.map((href) => tabLink(href))}
       </nav>
+
+      <MobileDrawer
+        open={moreOpen}
+        onOpenChange={setMoreOpen}
+        name={profile.full_name || profile.first_name || "User"}
+        roleLabel={t(roleKey(profile.role))}
+        profileId={profile.id}
+        avatarSrc={profileImageUrl(profile.avatar_path)}
+        items={nav.filter((n) => !MOBILE_TABS.includes(n.href)) as any}
+        dark={mode === "dark"}
+        onToggleDark={() => pickMode(mode === "dark" ? "light" : "dark")}
+        onSearch={() => setSearchOpen(true)}
+        onSignOut={signOut}
+      />
 
       <CommandPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
       <Toaster />
@@ -544,6 +514,9 @@ function PartsIcon(p: React.SVGProps<SVGSVGElement>) {
 }
 function CatalogIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconBook2 stroke={1.8} {...(p as object)} />;
+}
+function OvertimeIcon(p: React.SVGProps<SVGSVGElement>) {
+  return <IconClockPlus stroke={1.8} {...(p as object)} />;
 }
 function TemplatesIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconFileDescription stroke={1.8} {...(p as object)} />;

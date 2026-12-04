@@ -147,7 +147,15 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
             .filter((f) => f.type !== "builtin")
             .map((f) => [
               f.id,
-              f.type === "yesno" ? true : f.type === "choice" ? f.options?.[0] ?? "" : f.type === "number" ? "0" : "…",
+              f.type === "yesno"
+                ? true
+                : f.type === "choice"
+                ? f.options?.[0] ?? ""
+                : f.type === "number"
+                ? "0"
+                : f.type === "photos"
+                ? ["preview/1", "preview/2", "preview/3"]
+                : "…",
             ])
         ),
         info: { customer: "Örnek Klinik", contact_person: "Dr. Örnek", city: "İstanbul", brand: "Marka", model: "Model", serial: "123456" },

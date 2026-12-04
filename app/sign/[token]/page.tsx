@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import { createHash } from "crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { REPORT_COLUMNS, type ServiceReport } from "@/lib/reports";
+import { REPORT_COLUMNS, reportPhotoPaths, type ServiceReport } from "@/lib/reports";
 import ReportDocument from "@/components/reports/report-document";
+import { signReportPhotos } from "@/lib/report-photos";
 import SignForm from "./sign-form";
 
 export const dynamic = "force-dynamic";
@@ -44,6 +45,8 @@ export default async function SignPage({ params }: { params: { token: string } }
     );
   }
 
+  const photoUrls = await signReportPhotos(admin, reportPhotoPaths(report));
+
   return (
     <Shell>
       <div className="mb-4 rounded-2xl bg-white p-4 text-sm text-gray-700 shadow-sm print:hidden">
@@ -68,6 +71,7 @@ export default async function SignPage({ params }: { params: { token: string } }
           companyName={s.company_name || "Mars Med Dent"}
           companyPhone={s.company_phone}
           companyAddress={s.company_address}
+          photoUrls={photoUrls}
         />
       </div>
 

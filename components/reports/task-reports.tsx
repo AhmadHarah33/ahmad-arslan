@@ -10,7 +10,13 @@ import { useT } from "@/lib/i18n/provider";
 import type { StringKey } from "@/lib/i18n/dictionary";
 import { toast, toastErr } from "@/lib/toast";
 import { formatDate } from "@/lib/dates";
+import { createClient } from "@/lib/supabase/client";
+import { toWebp } from "@/lib/image";
+import { signReportPhotos } from "@/lib/report-photos";
 import {
+  MAX_PHOTOS_PER_FIELD,
+  REPORT_PHOTO_BUCKET,
+  reportPhotoPaths,
   REPORT_RESULTS,
   RESULT_TONE,
   SIGN_LINK_DAYS,
@@ -278,6 +284,16 @@ function ReportEditor({
   });
 
   const [link, setLink] = useState<string | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({});
+  const photoKey = reportPhotoPaths(report).join("|");
+  useEffect(() => {
+    if (step !== "view" || !photoKey) return;
+    let alive = true;
+    signReportPhotos(createClient() as any, photoKey.split("|")).then((m) => alive && setPhotoUrls(m));
+    return () => {
+      alive = false;
+    };
+  }, [step, photoKey]);
   const [phone, setPhone] = useState(whatsappNumber(report.info?.contact_info));
 
   async function run<T extends { error?: string }>(fn: () => Promise<T>, after?: (r: T) => void) {
@@ -514,7 +530,7 @@ function ReportEditor({
               </p>
             )}
             <div className="overflow-hidden rounded-2xl border border-surface-border bg-white p-4 md:p-6">
-              <ReportDocument report={report} companyName={companyName || "Mars Med Dent"} />
+              <ReportDocument report={report} companyName={companyName || "Mars Med Dent"} photoUrls={photoUrls} />
             </div>
           </>
         )}
@@ -719,12 +735,23 @@ function ReportForm({
           );
         }
         const value = draft.answers[f.id];
-        const answer = (v: string | boolean | undefined) => {
+        const answer = (v: string | boolean | string[] | undefined) => {
           const next = { ...draft.answers };
           if (v === undefined || v === "") delete next[f.id];
           else next[f.id] = v;
           set("answers", next);
         };
+        if (f.type === "photos") {
+          return (
+            <PhotoField
+              key={f.id}
+              reportId={report.id}
+              label={f.label}
+              paths={Array.isArray(value) ? value : []}
+              onChange={(paths) => answer(paths.length ? (paths as any) : undefined)}
+            />
+          );
+        }
         if (f.type === "text") {
           return <Area key={f.id} label={f.label} value={typeof value === "string" ? value : ""} onChange={answer} small />;
         }
@@ -813,6 +840,115 @@ function ReportForm({
 
       <p className="text-xs text-ink-faint">{t("report.partsHint")}</p>
     </>
+  );
+}
+
+// Photos for one template field: take or pick pictures, see them as
+// thumbnails, take one off again. Uploaded straight to the report's folder;
+// they become part of the report when the draft is saved.
+function PhotoField({
+  reportId,
+  label,
+  paths,
+  onChange,
+}: {
+  reportId: string;
+  label: string;
+  paths: string[];
+  onChange: (paths: string[]) => void;
+}) {
+  const t = useT();
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  const [uploading, setUploading] = useState(0);
+  const inputRef = useRef<HTMLInputElement>(null);
+  const missing = paths.filter((p) => !urls[p]).join("|");
+
+  useEffect(() => {
+    if (!missing) return;
+    let alive = true;
+    signReportPhotos(createClient() as any, missing.split("|")).then(
+      (m) => alive && setUrls((u) => ({ ...u, ...m }))
+    );
+    return () => {
+      alive = false;
+    };
+  }, [missing]);
+
+  async function add(files: FileList | null) {
+    const list = Array.from(files ?? []).slice(0, MAX_PHOTOS_PER_FIELD - paths.length);
+    if (list.length === 0) {
+      if (files?.length) toastErr(t("report.photosMax").replace("{n}", String(MAX_PHOTOS_PER_FIELD)));
+      return;
+    }
+    setUploading((n) => n + list.length);
+    const supabase = createClient();
+    const added: string[] = [];
+    for (const original of list) {
+      try {
+        const file = await toWebp(original, 1600);
+        const ext = file.type === "image/webp" ? "webp" : file.type === "image/png" ? "png" : "jpg";
+        const path = `${reportId}/${crypto.randomUUID()}.${ext}`;
+        const { error } = await supabase.storage
+          .from(REPORT_PHOTO_BUCKET)
+          .upload(path, file, { contentType: file.type || "image/jpeg", upsert: false });
+        if (error) throw error;
+        added.push(path);
+        setUrls((u) => ({ ...u, [path]: URL.createObjectURL(file) }));
+      } catch {
+        toastErr(t("report.photoFailed"));
+      } finally {
+        setUploading((n) => n - 1);
+      }
+    }
+    if (added.length) onChange([...paths, ...added]);
+  }
+
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+        {paths.map((p) => (
+          <div key={p} className="relative aspect-square overflow-hidden rounded-xl border border-surface-border bg-surface-soft">
+            {urls[p] && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={urls[p]} alt="" className="h-full w-full object-cover" />
+            )}
+            <button
+              type="button"
+              aria-label={t("report.removePhoto")}
+              onClick={() => onChange(paths.filter((x) => x !== p))}
+              className="absolute right-1 top-1 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-sm text-white"
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        {Array.from({ length: uploading }).map((_, i) => (
+          <div key={`u${i}`} className="aspect-square animate-pulse rounded-xl bg-surface-soft" />
+        ))}
+        {paths.length + uploading < MAX_PHOTOS_PER_FIELD && (
+          <button
+            type="button"
+            onClick={() => inputRef.current?.click()}
+            className="flex aspect-square flex-col items-center justify-center gap-1 rounded-xl border-[1.5px] border-dashed border-surface-border text-ink-muted transition hover:border-ink-faint hover:text-ink"
+          >
+            <span className="text-2xl leading-none">+</span>
+            <span className="text-[11px] font-semibold">{t("report.addPhoto")}</span>
+          </button>
+        )}
+      </div>
+      <input
+        ref={inputRef}
+        type="file"
+        accept="image/*"
+        multiple
+        className="hidden"
+        onChange={(e) => {
+          add(e.target.files);
+          e.target.value = "";
+        }}
+      />
+    </div>
   );
 }
 

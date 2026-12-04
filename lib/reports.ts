@@ -32,8 +32,19 @@ export type TemplateKind = "installation" | "repair" | "agreement";
 export const TEMPLATE_KINDS: TemplateKind[] = ["repair", "installation", "agreement"];
 export type BuiltinField = "complaint" | "findings" | "work_done" | "result" | "recommendations";
 export const BUILTIN_FIELDS: BuiltinField[] = ["complaint", "findings", "work_done", "result", "recommendations"];
-export type CustomFieldType = "text" | "yesno" | "number" | "choice";
-export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["text", "yesno", "number", "choice"];
+export type CustomFieldType = "text" | "yesno" | "number" | "choice" | "photos";
+export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["text", "yesno", "number", "choice", "photos"];
+
+// Photos live in the private "report-photos" bucket under <report id>/.
+export const REPORT_PHOTO_BUCKET = "report-photos";
+export const MAX_PHOTOS_PER_FIELD = 12;
+export function isReportPhotoPath(reportId: string, v: unknown): v is string {
+  return (
+    typeof v === "string" &&
+    v.startsWith(reportId + "/") &&
+    /^[0-9a-f-]{36}\/[A-Za-z0-9_-]{1,64}\.(webp|jpe?g|png)$/i.test(v)
+  );
+}
 
 export interface TemplateField {
   id: string; // builtin name, or "f_…" for the head's own fields
@@ -65,7 +76,18 @@ export interface ReportTemplate {
 
 export const TEMPLATE_COLUMNS = "id, kind, name, fields, checklist, model_ids, position, updated_at";
 
-export type AnswerValue = string | boolean;
+export type AnswerValue = string | boolean | string[];
+
+// Every photo path on a report, to sign links for in one go.
+export function reportPhotoPaths(r: Pick<ServiceReport, "template" | "answers">): string[] {
+  const out: string[] = [];
+  for (const f of templateFields(r.template)) {
+    if (f.type !== "photos" || f.hidden) continue;
+    const v = r.answers?.[f.id];
+    if (Array.isArray(v)) out.push(...v.filter((x) => typeof x === "string"));
+  }
+  return out;
+}
 
 // Reports made before templates existed (and the fallback) look like this.
 export const DEFAULT_FIELDS: TemplateField[] = [

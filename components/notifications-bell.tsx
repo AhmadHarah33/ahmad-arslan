@@ -19,8 +19,8 @@ type Notification = {
 
 const POLL_MS = 60_000;
 
-// The bell: what happened that you should know about (today: customers
-// answering a service-report signature link). Rows are written by database
+// The bell: what happened that you should know about (customers answering a
+// service-report signature link, extra hours to approve or decided). Rows are written by database
 // triggers; each person only ever sees their own.
 export default function NotificationsBell({
   variant,
@@ -67,7 +67,8 @@ export default function NotificationsBell({
   function openItem(n: Notification) {
     markRead([n.id]);
     setOpen(false);
-    if (n.task_id) router.push(`/tasks?task=${n.task_id}`);
+    if (n.kind.startsWith("overtime_")) router.push("/overtime");
+    else if (n.task_id) router.push(`/tasks?task=${n.task_id}`);
   }
 
   const badge =
@@ -131,8 +132,10 @@ export default function NotificationsBell({
                   style={{
                     background: n.read_at
                       ? "transparent"
-                      : n.kind === "report_refused"
+                      : n.kind === "report_refused" || n.kind === "overtime_rejected"
                       ? "rgb(var(--tone-stuck))"
+                      : n.kind === "overtime_new"
+                      ? "rgb(var(--tone-warn))"
                       : "rgb(var(--tone-done))",
                   }}
                 />
@@ -142,6 +145,12 @@ export default function NotificationsBell({
                       ? `${n.title} · ${t("notif.reportSigned")}`
                       : n.kind === "report_refused"
                       ? `${n.title} · ${t("notif.reportRefused")}`
+                      : n.kind === "overtime_new"
+                      ? `${n.title} · ${t("notif.overtimeNew")}`
+                      : n.kind === "overtime_approved"
+                      ? `${t("notif.overtimeApproved")} · ${n.title}`
+                      : n.kind === "overtime_rejected"
+                      ? `${t("notif.overtimeRejected")} · ${n.title}`
                       : n.title}
                   </span>
                   <span className="block text-xs text-ink-muted">{n.body}</span>

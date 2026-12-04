@@ -29,11 +29,15 @@ export default function ReportDocument({
   companyName,
   companyPhone,
   companyAddress,
+  photoUrls = {},
 }: {
   report: ServiceReport;
   companyName: string;
   companyPhone?: string;
   companyAddress?: string;
+  // Signed links for the report's photos (path -> URL). A photo without one
+  // shows as an empty frame (the template preview).
+  photoUrls?: Record<string, string>;
 }) {
   const info = report.info ?? {};
   const machine = [info.brand, info.model].filter(Boolean).join(" ");
@@ -41,7 +45,11 @@ export default function ReportDocument({
 
   // The fields in the template's order. Long text gets its own block; short
   // answers (yes/no, numbers, choices) that follow each other share a table.
-  const blocks: ({ kind: "text"; title: string; text: string } | { kind: "short"; rows: [string, string][] })[] = [];
+  const blocks: (
+    | { kind: "text"; title: string; text: string }
+    | { kind: "short"; rows: [string, string][] }
+    | { kind: "photos"; title: string; paths: string[] }
+  )[] = [];
   const shortValue = (f: TemplateField): string => {
     if (f.id === "result") return RESULT_TR[report.result] ?? "";
     const v = report.answers?.[f.id];
@@ -50,6 +58,12 @@ export default function ReportDocument({
     return f.type === "number" && f.unit ? `${v} ${f.unit}` : v;
   };
   for (const f of visibleFields(report.template)) {
+    if (f.type === "photos") {
+      const v = report.answers?.[f.id];
+      const paths = Array.isArray(v) ? v : [];
+      if (paths.length) blocks.push({ kind: "photos", title: f.label, paths });
+      continue;
+    }
     const isShort = f.id === "result" || f.type === "yesno" || f.type === "number" || f.type === "choice";
     if (isShort) {
       const v = shortValue(f);
@@ -117,7 +131,27 @@ export default function ReportDocument({
       </div>
 
       {blocks.map((b, i) =>
-        b.kind === "text" ? (
+        b.kind === "photos" ? (
+          <div key={i} className="mb-4">
+            <h3 className="mb-1.5 text-sm font-bold uppercase tracking-wide text-gray-500">{b.title}</h3>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {b.paths.map((p) =>
+                photoUrls[p] ? (
+                  <a key={p} href={photoUrls[p]} target="_blank" rel="noreferrer" className="block [break-inside:avoid]">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={photoUrls[p]}
+                      alt={b.title}
+                      className="aspect-[4/3] w-full rounded border border-gray-200 object-cover"
+                    />
+                  </a>
+                ) : (
+                  <div key={p} className="aspect-[4/3] w-full rounded border border-dashed border-gray-300 bg-gray-50" />
+                )
+              )}
+            </div>
+          </div>
+        ) : b.kind === "text" ? (
           <Section key={i} title={b.title}>
             {b.text}
           </Section>

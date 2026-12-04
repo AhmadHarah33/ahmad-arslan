@@ -10,7 +10,9 @@ import {
   REPORT_RESULTS,
   SIGN_LINK_DAYS,
   TEMPLATE_COLUMNS,
+  MAX_PHOTOS_PER_FIELD,
   checklistFrom,
+  isReportPhotoPath,
   templateFields,
   type AnswerValue,
   type ChecklistItem,
@@ -50,7 +52,7 @@ function hashToken(token: string) {
 
 // The checklist and the extra fields always follow the report's own copy of
 // its template: what the browser sends only decides the ticks and the answers.
-function cleanDraft(d: ReportDraftInput, template: TemplateSnapshot) {
+function cleanDraft(id: string, d: ReportDraftInput, template: TemplateSnapshot) {
   const time = (v: string | null) => (v && /^\d{2}:\d{2}/.test(v) ? v.slice(0, 5) : null);
   const text = (v: string) => (v ?? "").slice(0, 5000);
   const ticked = new Set((d.checklist ?? []).filter((c) => c?.done).map((c) => c.label));
@@ -60,6 +62,11 @@ function cleanDraft(d: ReportDraftInput, template: TemplateSnapshot) {
     const v = d.answers?.[f.id];
     if (f.type === "yesno") {
       if (typeof v === "boolean") answers[f.id] = v;
+    } else if (f.type === "photos") {
+      if (Array.isArray(v)) {
+        const paths = Array.from(new Set(v.filter((p) => isReportPhotoPath(id, p)))).slice(0, MAX_PHOTOS_PER_FIELD);
+        if (paths.length) answers[f.id] = paths;
+      }
     } else if (typeof v === "string" && v.trim()) {
       if (f.type === "choice" && !(f.options ?? []).includes(v)) continue;
       answers[f.id] = v.slice(0, f.type === "text" ? 2000 : 60);
@@ -242,7 +249,7 @@ export async function saveReport(id: string, draft: ReportDraftInput) {
   if (!row) return { error: "Report not found." };
   const { data, error } = await supabase
     .from("service_reports")
-    .update(cleanDraft(draft, row.template))
+    .update(cleanDraft(id, draft, row.template))
     .eq("id", id)
     .select(REPORT_COLUMNS)
     .single();
@@ -277,7 +284,7 @@ export async function engineerSign(id: string, draft: ReportDraftInput, signatur
   const { data, error } = await supabase
     .from("service_reports")
     .update({
-      ...cleanDraft(draft, row.template),
+      ...cleanDraft(id, draft, row.template),
       info,
       parts,
       engineer_id: profile.id,
