@@ -759,7 +759,9 @@ export default function SparePartsView({
         />
       )}
 
-      {historyModal && <OrderHistoryModal onClose={() => setHistoryModal(false)} />}
+      {historyModal && (
+        <OrderHistoryModal parts={parts} canEdit={manager} onClose={() => setHistoryModal(false)} />
+      )}
 
       {lightbox && (
         <PhotoLightbox

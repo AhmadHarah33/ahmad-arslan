@@ -13,7 +13,10 @@ import {
   saveOrderList,
   listOrderLists,
   deleteOrderList,
+  getOrderList,
+  updateOrderList,
   type OrderListRow,
+  type OrderListDetail,
 } from "@/app/(app)/spare-parts/order-actions";
 
 // Fetches the PDF and hands it to the browser as a download, the same way the
@@ -227,19 +230,51 @@ export function OrderModal({
 }
 
 // Past order lists: re-download or delete.
-export function OrderHistoryModal({ onClose }: { onClose: () => void }) {
+export function OrderHistoryModal({
+  parts,
+  canEdit,
+  onClose,
+}: {
+  parts: SparePart[];
+  canEdit: boolean;
+  onClose: () => void;
+}) {
   const t = useT();
   const { lang: appLang } = useLanguage();
   const [lang, setLang] = useState<Language>(appLang);
   const [rows, setRows] = useState<OrderListRow[] | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<OrderListDetail | null>(null);
 
-  useEffect(() => {
+  function reload() {
     listOrderLists().then((r) => {
       if (r.error) toastErr(r.error);
       setRows(r.rows);
     });
-  }, []);
+  }
+  useEffect(reload, []);
+
+  async function edit(id: string) {
+    setBusyId(id);
+    const res = await getOrderList(id);
+    setBusyId(null);
+    if (res.error || !res.order) return toastErr(res.error ?? "Order list not found.");
+    setEditing(res.order);
+  }
+
+  if (editing) {
+    return (
+      <OrderEditModal
+        order={editing}
+        parts={parts}
+        onClose={() => setEditing(null)}
+        onSaved={() => {
+          setEditing(null);
+          reload();
+        }}
+      />
+    );
+  }
 
   async function download(id: string) {
     setBusyId(id);
@@ -297,6 +332,16 @@ export function OrderHistoryModal({ onClose }: { onClose: () => void }) {
               >
                 {busyId === r.id ? t("task.pdfPreparing") : `⭳ ${t("order.download")}`}
               </button>
+              {canEdit && (
+                <button
+                  className="text-sm font-medium text-ink hover:underline disabled:opacity-60"
+                  onClick={() => edit(r.id)}
+                  disabled={busyId === r.id}
+                >
+                  {t("common.edit")}
+                </button>
+              )}
+              {canEdit && (
               <button
                 aria-label={t("common.delete")}
                 className="text-sm hover:underline"
@@ -305,10 +350,202 @@ export function OrderHistoryModal({ onClose }: { onClose: () => void }) {
               >
                 {t("common.delete")}
               </button>
+              )}
             </li>
           ))}
         </ul>
       )}
+    </Modal>
+  );
+}
+
+type EditLine = {
+  key: string;
+  item_id?: string;
+  spare_part_id: string | null;
+  part_number: string;
+  name: string;
+  quantity: number;
+};
+
+// Change a saved list in place: supplier, notes, quantities, remove lines,
+// add more parts of the same brand. Number and date stay the same.
+function OrderEditModal({
+  order,
+  parts,
+  onClose,
+  onSaved,
+}: {
+  order: OrderListDetail;
+  parts: SparePart[];
+  onClose: () => void;
+  onSaved: () => void;
+}) {
+  const t = useT();
+  const [supplier, setSupplier] = useState(order.supplier);
+  const [notes, setNotes] = useState(order.notes);
+  const [lines, setLines] = useState<EditLine[]>(
+    order.items.map((it) => ({ key: it.id, item_id: it.id, ...it }))
+  );
+  const [search, setSearch] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const onList = new Set(lines.map((l) => l.spare_part_id).filter(Boolean));
+  const q = search.trim().toLocaleLowerCase();
+  const matches = q
+    ? parts
+        .filter(
+          (p) =>
+            p.company_id === order.company_id &&
+            p.is_approved &&
+            !onList.has(p.id) &&
+            `${p.part_number} ${p.name}`.toLocaleLowerCase().includes(q)
+        )
+        .slice(0, 8)
+    : [];
+
+  function setQty(key: string, v: string) {
+    const n = Math.max(0, Math.min(100000, Math.floor(Number(v) || 0)));
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, quantity: n } : l)));
+  }
+
+  function add(p: SparePart) {
+    setLines((prev) => [
+      ...prev,
+      { key: `new-${p.id}`, spare_part_id: p.id, part_number: p.part_number, name: p.name, quantity: 1 },
+    ]);
+    setSearch("");
+  }
+
+  async function save() {
+    if (busy) return;
+    if (lines.length === 0) return toastErr(t("order.needOne"));
+    if (lines.some((l) => l.quantity < 1)) return toastErr(t("order.qtyMissing"));
+    setBusy(true);
+    try {
+      const res = await updateOrderList(order.id, {
+        supplier,
+        notes,
+        lines: lines.map((l) =>
+          l.item_id
+            ? { item_id: l.item_id, quantity: l.quantity }
+            : { spare_part_id: l.spare_part_id!, quantity: l.quantity }
+        ),
+      });
+      if (res.error) return toastErr(res.error);
+      toast(t("order.updated"), "success");
+      onSaved();
+    } catch (e) {
+      toastErr(e instanceof Error ? e.message : "Something went wrong. Try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={`${t("order.editTitle")} · ${orderCode(order.number)} · ${order.company_name || "—"}`}
+      onClose={onClose}
+      footer={
+        <div className="flex justify-end gap-2">
+          <button className="btn-ghost" onClick={onClose}>
+            {t("common.cancel")}
+          </button>
+          <button className="btn-primary" onClick={save} disabled={busy}>
+            {busy ? "…" : t("common.save")}
+          </button>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        <div>
+          <label className="label">{t("order.supplier")}</label>
+          <input
+            className="input"
+            value={supplier}
+            onChange={(e) => setSupplier(e.target.value)}
+            placeholder={t("order.supplierPlaceholder")}
+          />
+        </div>
+        <div>
+          <label className="label">{t("order.notes")}</label>
+          <textarea
+            className="input min-h-[72px]"
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </div>
+        <ul className="overflow-hidden rounded-2xl border border-surface-border">
+          {lines.length === 0 && (
+            <li className="px-3.5 py-3 text-center text-sm text-ink-muted">{t("order.needOne")}</li>
+          )}
+          {lines.map((l) => (
+            <li
+              key={l.key}
+              className="flex items-center gap-2 border-b border-surface-border px-3.5 py-2 text-sm last:border-b-0"
+            >
+              <span className="w-24 shrink-0 truncate text-[13px] font-semibold text-brand-600">
+                {l.part_number || "—"}
+              </span>
+              <span className="min-w-0 flex-1 truncate text-ink">{l.name}</span>
+              <input
+                type="number"
+                inputMode="numeric"
+                min={1}
+                max={100000}
+                aria-label={t("order.qty")}
+                className="input h-9 w-20 px-2 text-right tabular-nums"
+                value={l.quantity || ""}
+                onChange={(e) => setQty(l.key, e.target.value)}
+              />
+              <button
+                type="button"
+                aria-label={t("common.remove")}
+                title={t("common.remove")}
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-ink-muted hover:bg-surface-soft"
+                style={{ color: "rgb(var(--tone-stuck-ink))" }}
+                onClick={() => setLines((prev) => prev.filter((x) => x.key !== l.key))}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+        </ul>
+        {order.company_id && (
+          <div>
+            <label className="label">{t("order.addPart")}</label>
+            <input
+              className="input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t("order.addPartPlaceholder")}
+            />
+            {q && (
+              <ul className="mt-1 overflow-hidden rounded-2xl border border-surface-border">
+                {matches.length === 0 ? (
+                  <li className="px-3.5 py-2 text-sm text-ink-muted">{t("order.noMatch")}</li>
+                ) : (
+                  matches.map((p) => (
+                    <li key={p.id} className="border-b border-surface-border last:border-b-0">
+                      <button
+                        type="button"
+                        className="flex w-full items-center gap-3 px-3.5 py-2 text-left text-sm hover:bg-surface-soft"
+                        onClick={() => add(p)}
+                      >
+                        <span className="w-24 shrink-0 truncate text-[13px] font-semibold text-brand-600">
+                          {p.part_number || "—"}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate text-ink">{p.name}</span>
+                        <span className="text-brand-600">＋</span>
+                      </button>
+                    </li>
+                  ))
+                )}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
     </Modal>
   );
 }
