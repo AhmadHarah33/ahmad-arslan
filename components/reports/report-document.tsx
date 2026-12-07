@@ -1,5 +1,6 @@
 import {
   RESULT_TR,
+  reportEngineers,
   reportTitle,
   visibleFields,
   visitSpan,
@@ -85,6 +86,7 @@ export default function ReportDocument({
       : report.status === "refused"
       ? "Müşteri tarafından imzalanmadı"
       : null;
+  const engineers = reportEngineers(report);
 
   return (
     // lang="tr" so CSS uppercase writes İ/I correctly ("MÜŞTERİ", not "MÜŞTERI").
@@ -106,6 +108,16 @@ export default function ReportDocument({
           <p>{formatDate(report.visit_date)}</p>
         </div>
       </header>
+
+      {report.status === "cancelled" && (
+        <div className="mb-4 rounded border-2 border-[#b42318] px-3 py-2 text-center text-[#b42318]">
+          <p className="text-sm font-bold uppercase tracking-wide">İptal edildi</p>
+          <p className="text-xs">
+            {stamp(report.cancelled_at)}
+            {report.cancel_reason ? ` — ${report.cancel_reason}` : ""}
+          </p>
+        </div>
+      )}
 
       {banner && (
         <p className="mb-4 rounded border border-dashed border-gray-400 px-3 py-1.5 text-center text-xs font-semibold uppercase tracking-wide text-gray-600">
@@ -201,13 +213,18 @@ export default function ReportDocument({
         </div>
       )}
 
-      <div className="mt-8 grid grid-cols-2 gap-8 text-sm [break-inside:avoid]">
-        <SignatureBox
-          label="Servis mühendisi"
-          name={report.engineer_name}
-          image={report.engineer_signature}
-          when={report.engineer_signed_at}
-        />
+      <div className="mt-8 grid grid-cols-2 items-start gap-8 text-sm [break-inside:avoid]">
+        <div className="flex flex-col gap-6">
+          {(engineers.length ? engineers : [{ id: "", name: "" }]).map((e, i) => (
+            <SignatureBox
+              key={e.id || i}
+              label="Servis mühendisi"
+              name={e.name}
+              image={e.signature ?? null}
+              when={e.signed_at ?? null}
+            />
+          ))}
+        </div>
         <SignatureBox
           label="Müşteri"
           name={[report.customer_name, report.customer_title].filter(Boolean).join(" · ")}

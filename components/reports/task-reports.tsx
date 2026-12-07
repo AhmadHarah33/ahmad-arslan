@@ -21,6 +21,8 @@ import {
   RESULT_TONE,
   SIGN_LINK_DAYS,
   TEMPLATE_KINDS,
+  engineerNames,
+  reportEngineers,
   reportTitle,
   shortTime,
   visibleFields,
@@ -39,8 +41,12 @@ import {
   listReports,
   saveReport,
   templatesForTask,
+  cancelReport,
+  reopenReport,
   type ReportDraftInput,
 } from "@/app/(app)/tasks/report-actions";
+
+type Person = { id: string; name: string };
 
 // The "Service reports" block in the task window: one report per visit.
 export default function TaskReports({
@@ -56,6 +62,8 @@ export default function TaskReports({
   const [reports, setReports] = useState<ServiceReport[] | null>(null);
   const [openId, setOpenId] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
+  const [people, setPeople] = useState<Person[]>([]);
+  const [head, setHead] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -66,7 +74,10 @@ export default function TaskReports({
         setReports([]);
         return;
       }
-      setReports((res as { reports: ServiceReport[] }).reports);
+      const ok = res as { reports: ServiceReport[]; people: Person[]; isHead: boolean };
+      setReports(ok.reports);
+      setPeople(ok.people ?? []);
+      setHead(!!ok.isHead);
     });
     return () => {
       alive = false;
@@ -151,7 +162,7 @@ export default function TaskReports({
                     {r.number ?? t("report.draft")} · {formatDate(r.visit_date)}
                   </span>
                   <span className="block truncate text-[11px] text-ink-muted">
-                    {reportTitle(r.template)} · {r.engineer_name || "—"}
+                    {reportTitle(r.template)} · {engineerNames(r) || "—"}
                   </span>
                 </span>
                 <StatusChip status={r.status} />
@@ -208,6 +219,8 @@ export default function TaskReports({
         <ReportEditor
           report={open}
           editable={editable}
+          isHead={head}
+          people={people}
           companyName={companyName}
           onChange={upsert}
           onDeleted={(id) => {
@@ -224,7 +237,7 @@ export default function TaskReports({
 export function StatusChip({ status }: { status: ServiceReport["status"] }) {
   const t = useT();
   const tone =
-    status === "signed" ? "done" : status === "refused" ? "stuck" : status === "awaiting_customer" ? "warn" : "neutral";
+    status === "signed" ? "done" : status === "refused" || status === "cancelled" ? "stuck" : status === "awaiting_customer" ? "warn" : "neutral";
   return (
     <span
       className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
@@ -235,11 +248,13 @@ export function StatusChip({ status }: { status: ServiceReport["status"] }) {
   );
 }
 
-type Step = "form" | "engineerSign" | "view" | "customerSign" | "link";
+type Step = "form" | "engineerSign" | "view" | "customerSign" | "link" | "cancel";
 
 function ReportEditor({
   report,
   editable,
+  isHead,
+  people,
   companyName,
   onChange,
   onDeleted,
@@ -247,6 +262,8 @@ function ReportEditor({
 }: {
   report: ServiceReport;
   editable: boolean;
+  isHead: boolean;
+  people: Person[];
   companyName?: string;
   onChange: (r: ServiceReport) => void;
   onDeleted: (id: string) => void;
@@ -270,11 +287,16 @@ function ReportEditor({
     result: report.result,
     checklist: (report.checklist ?? []).filter((c) => c?.label).map((c) => ({ label: c.label, done: !!c.done })),
     answers: { ...(report.answers ?? {}) },
+    engineer_ids: reportEngineers(report).map((e) => e.id).filter(Boolean),
   }));
+  // Names for the engineers on the draft (people list first, then the report's own copy).
+  const nameOf = (id: string) =>
+    people.find((p) => p.id === id)?.name ?? reportEngineers(report).find((e) => e.id === id)?.name ?? "?";
+  const [cancelReason, setCancelReason] = useState("");
   const set = <K extends keyof ReportDraftInput>(k: K, v: ReportDraftInput[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
-  const engineerPad = useRef<SignaturePadHandle>(null);
+  const engineerPads = useRef<Record<string, SignaturePadHandle | null>>({});
   const customerPad = useRef<SignaturePadHandle>(null);
   const [cust, setCust] = useState({
     name: report.customer_name || report.info?.contact_person || "",
@@ -324,6 +346,10 @@ function ReportEditor({
     );
 
   function goSign() {
+    if (draft.engineer_ids.length === 0) {
+      setError(t("report.needEngineer"));
+      return;
+    }
     if (!draft.work_done.trim()) {
       setError(t("report.needWorkDone"));
       return;
@@ -333,13 +359,17 @@ function ReportEditor({
   }
 
   function signEngineer() {
-    const sig = engineerPad.current?.toDataUrl();
-    if (!sig) {
-      setError(t("report.drawSignature"));
-      return;
+    const sigs: Record<string, string> = {};
+    for (const id of draft.engineer_ids) {
+      const sig = engineerPads.current[id]?.toDataUrl();
+      if (!sig) {
+        setError(`${t("report.drawSignature")} — ${nameOf(id)}`);
+        return;
+      }
+      sigs[id] = sig;
     }
     run(
-      () => engineerSign(report.id, draft, sig),
+      () => engineerSign(report.id, draft, sigs),
       (res: any) => {
         onChange(res.report);
         setStep("view");
@@ -384,6 +414,33 @@ function ReportEditor({
     );
   }
 
+  function reopen() {
+    if (!confirm(t("report.headEditConfirm"))) return;
+    run(
+      () => reopenReport(report.id),
+      (res: any) => {
+        onChange(res.report);
+        setLink(null);
+        setStep("form");
+      }
+    );
+  }
+
+  function cancel() {
+    if (!cancelReason.trim()) {
+      setError(t("report.cancelReasonNeeded"));
+      return;
+    }
+    run(
+      () => cancelReport(report.id, cancelReason),
+      (res: any) => {
+        onChange(res.report);
+        setStep("view");
+        toast(t("report.cancelled"), "success");
+      }
+    );
+  }
+
   function remove() {
     if (!confirm(t("report.confirmDelete"))) return;
     run(
@@ -417,14 +474,16 @@ function ReportEditor({
   if (step === "form") {
     footer = (
       <div className="flex flex-wrap items-center gap-2">
-        <button
-          className={`${btn} border-[1.5px]`}
-          style={{ borderColor: "rgb(var(--tone-stuck) / var(--tone-ring))", color: "rgb(var(--tone-stuck-ink))" }}
-          onClick={remove}
-          disabled={busy}
-        >
-          {t("common.delete")}
-        </button>
+        {(!report.number || isHead) && (
+          <button
+            className={`${btn} border-[1.5px]`}
+            style={{ borderColor: "rgb(var(--tone-stuck) / var(--tone-ring))", color: "rgb(var(--tone-stuck-ink))" }}
+            onClick={report.number ? () => setStep("cancel") : remove}
+            disabled={busy}
+          >
+            {report.number ? t("report.cancel") : t("common.delete")}
+          </button>
+        )}
         <span className="flex-1" />
         <button className={secondary} onClick={saveDraft} disabled={busy}>
           {busy ? t("common.saving") : t("report.saveDraft")}
@@ -458,6 +517,23 @@ function ReportEditor({
         </button>
       </div>
     );
+  } else if (step === "cancel") {
+    footer = (
+      <div className="flex gap-2">
+        <button className={secondary} onClick={() => setStep(isDraft && editable ? "form" : "view")} disabled={busy}>
+          ← {t("report.back")}
+        </button>
+        <span className="flex-1" />
+        <button
+          className={`${btn} text-white hover:opacity-90`}
+          style={{ background: "rgb(var(--tone-stuck-ink))" }}
+          onClick={cancel}
+          disabled={busy}
+        >
+          {busy ? t("common.saving") : t("report.cancelConfirm")}
+        </button>
+      </div>
+    );
   } else if (step === "link") {
     footer = (
       <div className="flex gap-2">
@@ -481,6 +557,16 @@ function ReportEditor({
           <DownloadPdfButton taskId={report.task_id} url={`/api/reports/${report.id}/pdf`} label="PDF" />
         )}
         <span className="flex-1" />
+        {report.status === "awaiting_customer" && isHead && (
+          <>
+            <button className={secondary} onClick={() => setStep("cancel")} disabled={busy}>
+              {t("report.cancel")}
+            </button>
+            <button className={secondary} onClick={reopen} disabled={busy}>
+              {t("report.headEdit")}
+            </button>
+          </>
+        )}
         {report.status === "awaiting_customer" && editable && (
           <>
             <button className={secondary} onClick={() => setStep("link")} disabled={busy}>
@@ -505,18 +591,55 @@ function ReportEditor({
   return (
     <Modal title={title} onClose={onClose} footer={footer} wide>
       <div className="flex flex-col gap-4 p-4 md:p-6">
-        {step === "form" && <ReportForm report={report} draft={draft} set={set} />}
+        {step === "form" && <ReportForm report={report} draft={draft} set={set} people={people} nameOf={nameOf} />}
 
         {step === "engineerSign" && (
-          <div className="flex flex-col gap-3">
-            <p className="text-sm text-ink-muted">{t("report.engineerSignHint")}</p>
-            <SignaturePad ref={engineerPad} clearLabel={t("report.clear")} hint={t("report.signHere")} />
+          <div className="flex flex-col gap-4">
+            <p className="text-sm text-ink-muted">
+              {draft.engineer_ids.length > 1 ? t("report.engineersSignHint") : t("report.engineerSignHint")}
+            </p>
+            {draft.engineer_ids.map((id) => (
+              <div key={id}>
+                <p className="mb-1.5 text-[13px] font-semibold text-ink">{nameOf(id)}</p>
+                <SignaturePad
+                  ref={(h) => {
+                    engineerPads.current[id] = h;
+                  }}
+                  clearLabel={t("report.clear")}
+                  hint={t("report.signHere")}
+                />
+              </div>
+            ))}
             <p className="text-xs text-ink-faint">{t("report.lockWarning")}</p>
+          </div>
+        )}
+
+        {step === "cancel" && (
+          <div className="flex flex-col gap-3">
+            <p className="text-sm text-ink-muted">{t("report.cancelHint")}</p>
+            <div>
+              <label className="label">{t("report.cancelReason")} *</label>
+              <textarea
+                className="input min-h-[90px] py-2"
+                value={cancelReason}
+                maxLength={1000}
+                onChange={(e) => setCancelReason(e.target.value)}
+              />
+            </div>
           </div>
         )}
 
         {step === "view" && (
           <>
+            {report.status === "cancelled" && (
+              <p
+                className="rounded-xl px-3 py-2.5 text-xs"
+                style={{ background: "rgb(var(--tone-stuck) / 0.16)", color: "rgb(var(--tone-stuck-ink))" }}
+              >
+                <b>{t("report.status.cancelled")}</b>
+                {report.cancelled_at ? ` · ${stamp(report.cancelled_at)}` : ""} — {report.cancel_reason}
+              </p>
+            )}
             {report.status === "awaiting_customer" && (
               <p
                 className="rounded-xl px-3 py-2.5 text-xs"
@@ -631,10 +754,14 @@ function ReportForm({
   report,
   draft,
   set,
+  people,
+  nameOf,
 }: {
   report: ServiceReport;
   draft: ReportDraftInput;
   set: <K extends keyof ReportDraftInput>(k: K, v: ReportDraftInput[K]) => void;
+  people: Person[];
+  nameOf: (id: string) => string;
 }) {
   const t = useT();
   const info = report.info ?? {};
@@ -649,6 +776,8 @@ function ReportForm({
         </p>
         <p className="mt-1 text-ink-faint">{t("report.infoHint")}</p>
       </div>
+
+      <EngineerPicker ids={draft.engineer_ids} people={people} nameOf={nameOf} onChange={(ids) => set("engineer_ids", ids)} />
 
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -972,6 +1101,60 @@ function Area({
         maxLength={5000}
         onChange={(e) => onChange(e.target.value)}
       />
+    </div>
+  );
+}
+
+// The engineers on the visit. Each one signs the report for themselves.
+function EngineerPicker({
+  ids,
+  people,
+  nameOf,
+  onChange,
+}: {
+  ids: string[];
+  people: Person[];
+  nameOf: (id: string) => string;
+  onChange: (ids: string[]) => void;
+}) {
+  const t = useT();
+  const rest = people.filter((p) => !ids.includes(p.id));
+  return (
+    <div>
+      <label className="label">{t("report.engineers")} *</label>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {ids.map((id) => (
+          <span
+            key={id}
+            className="flex h-9 items-center gap-1 rounded-full border-[1.5px] border-ink bg-surface pl-3 pr-1 text-xs font-semibold text-ink"
+          >
+            {nameOf(id)}
+            <button
+              type="button"
+              aria-label={t("common.delete")}
+              onClick={() => onChange(ids.filter((x) => x !== id))}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-ink-muted hover:bg-surface-soft"
+            >
+              ×
+            </button>
+          </span>
+        ))}
+        {ids.length < 8 && rest.length > 0 && (
+          <select
+            className="h-9 rounded-full border-[1.5px] border-dashed border-surface-border bg-surface px-3 text-xs font-semibold text-ink-muted"
+            value=""
+            onChange={(e) => e.target.value && onChange([...ids, e.target.value])}
+          >
+            <option value="">+ {t("report.addEngineer")}</option>
+            {rest.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.name}
+              </option>
+            ))}
+          </select>
+        )}
+      </div>
+      {ids.length === 0 && <p className="mt-1 text-xs text-ink-faint">{t("report.needEngineer")}</p>}
     </div>
   );
 }

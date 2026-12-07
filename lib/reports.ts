@@ -2,7 +2,15 @@
 // code so the task screen, the printed report and the public signing page all
 // use the same rules.
 
-export type ReportStatus = "draft" | "awaiting_customer" | "signed" | "refused";
+export type ReportStatus = "draft" | "awaiting_customer" | "signed" | "refused" | "cancelled";
+
+// One engineer on the visit. The signature is there once they have signed.
+export interface ReportEngineer {
+  id: string;
+  name: string;
+  signature?: string | null;
+  signed_at?: string | null;
+}
 export type ReportResult = "fixed" | "partly_fixed" | "waiting_part" | "revisit" | "not_fixed";
 export type VisitType = "installation" | "maintenance" | "repair" | "warranty" | "training" | "other";
 
@@ -174,6 +182,9 @@ export interface ServiceReport {
   answers: Record<string, AnswerValue>;
   info: ReportInfo;
   parts: ReportPart[];
+  engineers: ReportEngineer[];
+  cancel_reason: string;
+  cancelled_at: string | null;
   engineer_id: string | null;
   engineer_name: string;
   engineer_signature: string | null;
@@ -192,7 +203,7 @@ export interface ServiceReport {
 
 // Everything except the token hash and signer details — what the app reads.
 export const REPORT_COLUMNS =
-  "id, task_id, number, status, visit_date, left_date, arrived_at, left_at, visit_type, complaint, findings, work_done, recommendations, result, checklist, template_id, template, answers, info, parts, engineer_id, engineer_name, engineer_signature, engineer_signed_at, customer_name, customer_title, customer_signature, customer_signed_at, customer_sign_method, customer_comment, sign_token_expires_at, link_sent_at, created_at, updated_at";
+  "id, task_id, number, status, visit_date, left_date, arrived_at, left_at, visit_type, complaint, findings, work_done, recommendations, result, checklist, template_id, template, answers, info, parts, engineers, cancel_reason, cancelled_at, engineer_id, engineer_name, engineer_signature, engineer_signed_at, customer_name, customer_title, customer_signature, customer_signed_at, customer_sign_method, customer_comment, sign_token_expires_at, link_sent_at, created_at, updated_at";
 
 export const REPORT_RESULTS: ReportResult[] = ["fixed", "partly_fixed", "waiting_part", "revisit", "not_fixed"];
 export const VISIT_TYPES: VisitType[] = ["repair", "maintenance", "installation", "warranty", "training", "other"];
@@ -226,6 +237,18 @@ export const RESULT_TONE: Record<ReportResult, "done" | "warn" | "stuck" | "prog
 };
 
 export const SIGN_LINK_DAYS = 7;
+
+// The engineers of a report (older rows only had the single columns).
+export function reportEngineers(r: Pick<ServiceReport, "engineers" | "engineer_id" | "engineer_name" | "engineer_signature" | "engineer_signed_at">): ReportEngineer[] {
+  if (Array.isArray(r.engineers) && r.engineers.length) return r.engineers;
+  if (!r.engineer_name) return [];
+  return [{ id: r.engineer_id ?? "", name: r.engineer_name, signature: r.engineer_signature, signed_at: r.engineer_signed_at }];
+}
+
+export function engineerNames(r: Pick<ServiceReport, "engineers" | "engineer_name">): string {
+  const list = Array.isArray(r.engineers) ? r.engineers.map((e) => e.name).filter(Boolean) : [];
+  return list.length ? list.join(", ") : r.engineer_name || "";
+}
 
 export function checklistFrom(labels: string[] | undefined): ChecklistItem[] {
   return (labels ?? []).map((label) => ({ label, done: false }));

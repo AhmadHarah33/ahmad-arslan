@@ -7,7 +7,7 @@ import { SkeletonRows } from "@/components/skeleton";
 import { StatusChip } from "@/components/reports/task-reports";
 import { formatDate } from "@/lib/dates";
 import { useT } from "@/lib/i18n/provider";
-import { reportTitle, type ReportInfo, type ServiceReport, type TemplateSnapshot } from "@/lib/reports";
+import { engineerNames, reportTitle, type ReportInfo, type ServiceReport, type TemplateSnapshot } from "@/lib/reports";
 
 type Row = {
   id: string;
@@ -18,6 +18,7 @@ type Row = {
   template: TemplateSnapshot;
   info: ReportInfo;
   engineer_name: string;
+  engineers: ServiceReport["engineers"];
 };
 
 const machineOf = (r: Row) => [r.info?.brand, r.info?.model].filter(Boolean).join(" ");
@@ -33,7 +34,7 @@ export default function CustomerReports({ customerId }: { customerId: string }) 
     let alive = true;
     createClient()
       .from("service_reports")
-      .select("id, task_id, number, status, visit_date, template, info, engineer_name, task:task_id!inner(customer_id)")
+      .select("id, task_id, number, status, visit_date, template, info, engineer_name, engineers, task:task_id!inner(customer_id)")
       .eq("task.customer_id", customerId)
       .order("visit_date", { ascending: false })
       .order("created_at", { ascending: false })
@@ -91,7 +92,7 @@ export default function CustomerReports({ customerId }: { customerId: string }) 
                 {r.number ?? t("report.draft")} · {formatDate(r.visit_date)} · {reportTitle(r.template)}
               </span>
               <span className="block truncate text-xs text-ink-muted">
-                {[machineOf(r), r.engineer_name].filter(Boolean).join(" · ") || "—"}
+                {[machineOf(r), engineerNames(r)].filter(Boolean).join(" · ") || "—"}
               </span>
             </a>
             <StatusChip status={r.status} />

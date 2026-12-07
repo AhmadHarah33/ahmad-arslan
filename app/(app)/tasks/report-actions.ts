@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "crypto";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getProfile } from "@/lib/auth";
+import { isHead } from "@/lib/permissions";
 import {
   KIND_VISIT,
   REPORT_COLUMNS,
@@ -17,6 +18,7 @@ import {
   type AnswerValue,
   type ChecklistItem,
   type ReportInfo,
+  type ReportEngineer,
   type ReportPart,
   type ReportResult,
   type ReportTemplate,
@@ -38,7 +40,20 @@ export type ReportDraftInput = {
   result: ReportResult;
   checklist: ChecklistItem[];
   answers: Record<string, AnswerValue>;
+  engineer_ids: string[];
 };
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+// The engineers picked on the form, with their names as the team list has
+// them (never trusted from the browser).
+async function resolveEngineers(supabase: Supa, ids: string[]): Promise<ReportEngineer[]> {
+  const wanted = Array.from(new Set((ids ?? []).filter((x) => UUID.test(x)))).slice(0, 8);
+  if (wanted.length === 0) return [];
+  const { data } = await supabase.from("profiles").select("id, full_name, first_name").in("id", wanted);
+  const byId = new Map((data ?? []).map((p: any) => [p.id as string, (p.full_name || p.first_name || "") as string]));
+  return wanted.filter((id) => byId.has(id)).map((id) => ({ id, name: byId.get(id)! }));
+}
 
 const MAX_SIGNATURE = 400_000;
 
@@ -166,7 +181,19 @@ export async function listReports(taskId: string) {
     .eq("task_id", taskId)
     .order("created_at", { ascending: true });
   if (error) return { error: error.message };
-  return { ok: true as const, reports: (data ?? []) as unknown as ServiceReport[] };
+  const [profile, { data: people }] = await Promise.all([
+    getProfile(),
+    supabase.from("profiles").select("id, full_name, first_name, role").order("full_name"),
+  ]);
+  return {
+    ok: true as const,
+    reports: (data ?? []) as unknown as ServiceReport[],
+    isHead: isHead(profile),
+    people: (people ?? []).map((p: any) => ({
+      id: p.id as string,
+      name: (p.full_name || p.first_name || "?") as string,
+    })),
+  };
 }
 
 // The templates the engineer can pick from for this task, and the one that
@@ -232,8 +259,10 @@ export async function createReport(taskId: string, templateId: string) {
       template_id: t.id,
       template,
       visit_type: KIND_VISIT[t.kind],
-      engineer_id: profile.id,
-      engineer_name: profile.full_name || profile.first_name || "",
+      // The organizer prepares reports for others and picks the engineers
+      // herself; everyone else starts with their own name on it.
+      engineers:
+        profile.role === "organizer" ? [] : [{ id: profile.id, name: profile.full_name || profile.first_name || "" }],
       customer_name: info.contact_person ?? "",
     })
     .select(REPORT_COLUMNS)
@@ -247,9 +276,10 @@ export async function saveReport(id: string, draft: ReportDraftInput) {
   const supabase = createClient();
   const row = await reportTemplate(supabase, id);
   if (!row) return { error: "Report not found." };
+  const engineers = await resolveEngineers(supabase, draft.engineer_ids);
   const { data, error } = await supabase
     .from("service_reports")
-    .update(cleanDraft(id, draft, row.template))
+    .update({ ...cleanDraft(id, draft, row.template), engineers })
     .eq("id", id)
     .select(REPORT_COLUMNS)
     .single();
@@ -264,22 +294,27 @@ export async function deleteReport(id: string) {
     .from("service_reports")
     .delete({ count: "exact" })
     .eq("id", id)
-    .eq("status", "draft");
+    .eq("status", "draft")
+    .is("number", null);
   if (error) return { error: error.message };
-  if (!count) return { error: "Only a draft can be deleted." };
+  if (!count) return { error: "Only a draft without a number can be deleted. A numbered report is cancelled." };
   refresh();
   return { ok: true as const };
 }
 
-// The engineer signs: content is saved one last time together with fresh
-// customer/machine/parts copies, and the database issues the report number.
-export async function engineerSign(id: string, draft: ReportDraftInput, signature: string) {
-  if (!isSignature(signature)) return { error: "Draw your signature first." };
+// Every engineer on the report signs (one after another on the same phone).
+// Content is saved one last time with fresh customer/machine/parts copies, and
+// the database issues the number (or keeps it, after the head re-opened it).
+export async function engineerSign(id: string, draft: ReportDraftInput, signatures: Record<string, string>) {
   const profile = await getProfile();
   if (!profile) return { error: "Not signed in." };
   const supabase = createClient();
   const row = await reportTemplate(supabase, id);
   if (!row) return { error: "Report not found." };
+  const engineers = await resolveEngineers(supabase, draft.engineer_ids);
+  if (engineers.length === 0) return { error: "Add at least one engineer to the report." };
+  const missing = engineers.filter((e) => !isSignature(signatures?.[e.id] ?? ""));
+  if (missing.length) return { error: `Missing signature: ${missing.map((e) => e.name).join(", ")}` };
   const [info, parts] = await Promise.all([snapshotInfo(supabase, row.task_id), snapshotParts(supabase, row.task_id)]);
   const { data, error } = await supabase
     .from("service_reports")
@@ -287,12 +322,47 @@ export async function engineerSign(id: string, draft: ReportDraftInput, signatur
       ...cleanDraft(id, draft, row.template),
       info,
       parts,
-      engineer_id: profile.id,
-      engineer_name: profile.full_name || profile.first_name || "",
-      engineer_signature: signature,
+      engineers: engineers.map((e) => ({ ...e, signature: signatures[e.id] })),
       engineer_signed_at: new Date().toISOString(),
     })
     .eq("id", id)
+    .select(REPORT_COLUMNS)
+    .single();
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true as const, report: data as unknown as ServiceReport };
+}
+
+// Head: take a report that waits for the customer back to a draft so it can
+// be corrected. It keeps its number; the engineers sign again and the old
+// signing link stops working (the database does all of that).
+export async function reopenReport(id: string) {
+  const profile = await getProfile();
+  if (!isHead(profile)) return { error: "Only the head can change a signed report." };
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("service_reports")
+    .update({ status: "draft" })
+    .eq("id", id)
+    .eq("status", "awaiting_customer")
+    .select(REPORT_COLUMNS)
+    .single();
+  if (error) return { error: error.message };
+  refresh();
+  return { ok: true as const, report: data as unknown as ServiceReport };
+}
+
+// Head: cancel a numbered report (İptal edildi). It stays on record.
+export async function cancelReport(id: string, reason: string) {
+  const profile = await getProfile();
+  if (!isHead(profile)) return { error: "Only the head can cancel a report." };
+  if (!reason.trim()) return { error: "Write why the report is cancelled." };
+  const supabase = createClient();
+  const { data, error } = await supabase
+    .from("service_reports")
+    .update({ status: "cancelled", cancel_reason: reason.trim().slice(0, 1000) })
+    .eq("id", id)
+    .in("status", ["draft", "awaiting_customer"])
     .select(REPORT_COLUMNS)
     .single();
   if (error) return { error: error.message };

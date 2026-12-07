@@ -134,7 +134,7 @@ export default function NotificationsBell({
                       ? "transparent"
                       : n.kind === "report_refused" || n.kind === "overtime_rejected"
                       ? "rgb(var(--tone-stuck))"
-                      : n.kind === "overtime_new"
+                      : n.kind === "overtime_new" || n.kind === "report_reopened"
                       ? "rgb(var(--tone-warn))"
                       : "rgb(var(--tone-done))",
                   }}
@@ -145,6 +145,8 @@ export default function NotificationsBell({
                       ? `${n.title} · ${t("notif.reportSigned")}`
                       : n.kind === "report_refused"
                       ? `${n.title} · ${t("notif.reportRefused")}`
+                      : n.kind === "report_reopened"
+                      ? `${n.title} · ${t("notif.reportReopened")}`
                       : n.kind === "overtime_new"
                       ? `${n.title} · ${t("notif.overtimeNew")}`
                       : n.kind === "overtime_approved"
