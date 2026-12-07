@@ -2,7 +2,21 @@ const withPWA = require("@ducanh2912/next-pwa").default({
   dest: "public",
   disable: process.env.NODE_ENV === "development",
   register: true,
+  extendDefaultRuntimeCaching: true,
   workboxOptions: {
+    // The default keeps a copy of every /api/ answer and serves it when the
+    // server takes over 10 s, so a slow PDF came back as an older saved copy
+    // (e.g. an order list from before it was edited). Never cache /api/.
+    // Same cacheName as the default entry, so this one replaces it.
+    runtimeCaching: [
+      {
+        urlPattern: ({ sameOrigin, url: { pathname } }) =>
+          sameOrigin && pathname.startsWith("/api/"),
+        handler: "NetworkOnly",
+        method: "GET",
+        options: { cacheName: "apis" },
+      },
+    ],
     disableDevLogs: true,
     // Without these, a deployed update sits as an installed-but-inactive
     // service worker until every tab of the app is closed, so a redeploy
