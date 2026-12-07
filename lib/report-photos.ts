@@ -12,8 +12,18 @@ export async function signReportPhotos(
   paths: string[],
   seconds = 60 * 60
 ): Promise<Record<string, string>> {
+  return signStoragePaths(supabase, REPORT_PHOTO_BUCKET, paths, seconds);
+}
+
+// The same for any private bucket (document images…).
+export async function signStoragePaths(
+  supabase: SupabaseClient,
+  bucket: string,
+  paths: string[],
+  seconds = 60 * 60
+): Promise<Record<string, string>> {
   if (paths.length === 0) return {};
-  const { data } = await supabase.storage.from(REPORT_PHOTO_BUCKET).createSignedUrls(paths, seconds);
+  const { data } = await supabase.storage.from(bucket).createSignedUrls(paths, seconds);
   const publicUrl = process.env.NEXT_PUBLIC_SUPABASE_URL ?? "";
   const out: Record<string, string> = {};
   for (const row of data ?? []) {

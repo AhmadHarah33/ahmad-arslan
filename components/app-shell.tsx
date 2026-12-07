@@ -27,8 +27,9 @@ import {
   IconLayoutKanban,
   IconLogout,
   IconMoon,
-  IconNotes,
-  IconFileDescription,
+  IconNote,
+  IconTemplate,
+  IconFileText,
   IconPackage,
   IconSearch,
   IconSettings,
@@ -47,6 +48,7 @@ const NAV = [
   { href: "/spare-parts", key: "nav.parts", icon: PartsIcon },
   { href: "/catalog", key: "nav.catalog", icon: CatalogIcon },
   { href: "/overtime", key: "nav.overtime", icon: OvertimeIcon },
+  { href: "/documents", key: "nav.documents", icon: DocumentsIcon },
 ] as const;
 
 // Pages that get a slot in the phone's bottom bar (icons only). Everything
@@ -518,12 +520,15 @@ function CatalogIcon(p: React.SVGProps<SVGSVGElement>) {
 function OvertimeIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconClockPlus stroke={1.8} {...(p as object)} />;
 }
+function DocumentsIcon(p: React.SVGProps<SVGSVGElement>) {
+  return <IconFileText stroke={1.8} {...(p as object)} />;
+}
 function TemplatesIcon(p: React.SVGProps<SVGSVGElement>) {
-  return <IconFileDescription stroke={1.8} {...(p as object)} />;
+  return <IconTemplate stroke={1.8} {...(p as object)} />;
 }
 
 function NotesIcon(p: React.SVGProps<SVGSVGElement>) {
-  return <IconNotes stroke={1.8} {...(p as object)} />;
+  return <IconNote stroke={1.8} {...(p as object)} />;
 }
 function TeamIcon(p: React.SVGProps<SVGSVGElement>) {
   return <IconUsersGroup stroke={1.8} {...(p as object)} />;
