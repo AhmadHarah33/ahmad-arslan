@@ -37,7 +37,7 @@ export default function StatCard({
         style={tone ? { color: `rgb(var(${tone}-ink))` } : undefined}
       >
         {typeof value === "number" ? (
-          <CountUp value={value} decimals={1} mutedDecimals />
+          <CountUp value={value} />
         ) : (
           <span className="tabular-nums">{value}</span>
         )}

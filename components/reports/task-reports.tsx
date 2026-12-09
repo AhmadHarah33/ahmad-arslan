@@ -53,10 +53,13 @@ export default function TaskReports({
   taskId,
   editable,
   companyName,
+  autoOpen,
 }: {
   taskId: string;
   editable: boolean;
   companyName?: string;
+  // "new" starts a report straight away; a report id opens that report.
+  autoOpen?: string;
 }) {
   const t = useT();
   const [reports, setReports] = useState<ServiceReport[] | null>(null);
@@ -124,10 +127,26 @@ export default function TaskReports({
     setOpenId(r.id);
   }
 
+  // Home shortcuts land here: once the list is in, start or open the report
+  // they asked for (once per link, so closing it does not bring it back).
+  const autoDone = useRef<string | null>(null);
+  const sectionRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!autoOpen || reports === null || autoDone.current === autoOpen) return;
+    autoDone.current = autoOpen;
+    sectionRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    if (autoOpen === "new") {
+      if (editable) openChooser();
+    } else if (reports.some((r) => r.id === autoOpen)) {
+      setOpenId(autoOpen);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoOpen, reports]);
+
   const open = reports?.find((r) => r.id === openId) ?? null;
 
   return (
-    <div>
+    <div ref={sectionRef} className="scroll-mt-4">
       <div className="mb-2 flex items-center justify-between">
         <p className="text-sm font-bold text-ink">{t("report.section")}</p>
         {editable && (

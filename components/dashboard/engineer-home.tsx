@@ -11,7 +11,12 @@ import type { SharedLink } from "@/lib/shared-links";
 import { CountUp, Reveal, useInView } from "@/components/dashboard/motion";
 import { CARD, DataCard } from "@/components/dashboard/head-home";
 import Scanner from "@/components/scan/scanner";
-import { IconCheck, IconPackage, IconPlus, IconQrcode, IconUsers } from "@tabler/icons-react";
+import { IconCheck, IconFileText, IconPlus, IconQrcode, IconUsers } from "@tabler/icons-react";
+import ActionCards from "@/components/dashboard/action-cards";
+import Modal from "@/components/modal";
+import type { ActionItem } from "@/lib/home-actions";
+
+type ReportJob = { id: string; title: string; sub: string };
 
 // Home screen for an engineer. Built for a phone in the field: the first
 // screenful is "what do I have to do", and finishing a job is one tap on its
@@ -26,6 +31,8 @@ const DOT: Record<string, string> = {
 };
 
 export default function EngineerHome({
+  actions,
+  reportJobs,
   greeting,
   today,
   data,
@@ -37,6 +44,8 @@ export default function EngineerHome({
   data: EngineerData;
   links: SharedLink[];
   canEditLinks: boolean;
+  actions: ActionItem[];
+  reportJobs: ReportJob[];
 }) {
   const t = useT();
   const { lang } = useLanguage();
@@ -70,6 +79,15 @@ export default function EngineerHome({
         </div>
       </Reveal>
 
+      {/* What needs me now: each card opens exactly that job or report. */}
+      <Reveal delay={40}>
+        <ActionCards items={actions} />
+      </Reveal>
+
+      <Reveal delay={70}>
+        <QuickActions reportJobs={reportJobs} />
+      </Reveal>
+
       {/* Top: the number that matters (2/3) beside the shared drives (1/3). On a
           phone the drives drop to the bottom of the page. */}
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -80,10 +98,6 @@ export default function EngineerHome({
           <DataCard links={links} canEdit={canEditLinks} />
         </Reveal>
       </div>
-
-      <Reveal delay={110}>
-        <QuickActions />
-      </Reveal>
 
       {/* Bottom: my tasks (2/3) and my next visits (1/3), level at the bottom. */}
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
@@ -145,8 +159,6 @@ function Today({ data, today, locale }: { data: EngineerData; today: string; loc
           <div>
             <CountUp
               value={data.open}
-              decimals={1}
-              mutedDecimals
               className="text-[64px] font-semibold leading-none tracking-[-0.04em] text-ink sm:text-[84px]"
             />
           </div>
@@ -296,7 +308,7 @@ function TaskRow({ task }: { task: EngineerTask }) {
       <div className="overflow-hidden">
         <div className="flex items-center gap-3 px-4 py-2.5">
           <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: DOT[task.status] }} />
-          <Link href="/tasks" className="min-w-0 flex-1">
+          <Link href={`/tasks?task=${task.id}`} className="min-w-0 flex-1">
             <span className="block truncate text-sm font-semibold text-ink">{task.title}</span>
             <span
               className="block truncate text-xs text-ink-muted"
@@ -328,10 +340,17 @@ function TaskRow({ task }: { task: EngineerTask }) {
 
 // The four things done most in the field. Scan QR opens the camera right here
 // and jumps to whatever the code points at (same behaviour as the search box).
-function QuickActions() {
+function QuickActions({ reportJobs }: { reportJobs: ReportJob[] }) {
   const t = useT();
   const router = useRouter();
   const [scanning, setScanning] = useState(false);
+  const [picking, setPicking] = useState(false);
+
+  // New report: with one open job go straight to it, otherwise ask which.
+  function newReport() {
+    if (reportJobs.length === 1) router.push(`/tasks?task=${reportJobs[0].id}&report=new`);
+    else setPicking(true);
+  }
 
   function onScan(value: string) {
     setScanning(false);
@@ -343,41 +362,64 @@ function QuickActions() {
     }
   }
 
-  const tile =
-    "dark-card group flex min-h-[64px] flex-col items-center justify-center gap-1.5 rounded-3xl border border-surface-border bg-surface px-2 py-2.5 text-center shadow-card transition duration-300 hover:shadow-pop active:scale-[0.97] sm:min-h-[56px] sm:flex-row sm:justify-start sm:gap-3 sm:px-4 sm:py-2 sm:text-left";
+  // Round icon buttons with the label underneath; New report is the filled one.
+  const tile = "group flex min-h-[80px] flex-col items-center gap-1.5 rounded-2xl pt-0.5 text-center";
   const icon =
-    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-soft text-ink transition duration-300 group-hover:bg-ink group-hover:text-surface";
-  const label = "text-xs font-semibold text-ink sm:text-[13px]";
+    "flex h-14 w-14 items-center justify-center rounded-full border border-surface-border bg-surface text-ink shadow-card transition duration-200 group-hover:shadow-pop group-active:scale-95";
+  const primary =
+    "flex h-14 w-14 items-center justify-center rounded-full bg-brand-600 text-white shadow-card transition duration-200 group-hover:shadow-pop group-active:scale-95";
+  const label = "text-xs font-medium text-ink";
 
   return (
     <>
-      <div className="grid grid-cols-4 gap-2.5 sm:gap-4">
+      <nav aria-label={t("dash.quickActions")} className="grid grid-cols-4 gap-2 sm:gap-4">
         <button type="button" onClick={() => setScanning(true)} className={tile}>
           <span className={icon}>
-            <IconQrcode className="h-[18px] w-[18px]" stroke={1.8} />
+            <IconQrcode className="h-[22px] w-[22px]" stroke={1.8} />
           </span>
           <span className={label}>{t("eng.scan")}</span>
         </button>
+        <button type="button" onClick={newReport} className={tile}>
+          <span className={primary}>
+            <IconFileText className="h-[22px] w-[22px]" stroke={1.8} />
+          </span>
+          <span className="text-xs font-semibold text-brand-600">{t("act.newReport")}</span>
+        </button>
         <Link href="/tasks?new=1" className={tile}>
           <span className={icon}>
-            <IconPlus className="h-[18px] w-[18px]" stroke={1.8} />
+            <IconPlus className="h-[22px] w-[22px]" stroke={1.8} />
           </span>
           <span className={label}>{t("dash.newTask")}</span>
         </Link>
-        <Link href="/spare-parts" className={tile}>
-          <span className={icon}>
-            <IconPackage className="h-[18px] w-[18px]" stroke={1.8} />
-          </span>
-          <span className={label}>{t("dash.browseParts")}</span>
-        </Link>
         <Link href="/customers" className={tile}>
           <span className={icon}>
-            <IconUsers className="h-[18px] w-[18px]" stroke={1.8} />
+            <IconUsers className="h-[22px] w-[22px]" stroke={1.8} />
           </span>
           <span className={label}>{t("nav.customers")}</span>
         </Link>
-      </div>
+      </nav>
       {scanning && <Scanner onResult={onScan} onClose={() => setScanning(false)} />}
+      {picking && (
+        <Modal title={t("act.pickJob")} onClose={() => setPicking(false)}>
+          {reportJobs.length === 0 ? (
+            <p className="py-6 text-center text-sm text-ink-faint">{t("act.noOpenJobs")}</p>
+          ) : (
+            <div className="-mx-2 divide-y divide-surface-border">
+              {reportJobs.map((j) => (
+                <Link
+                  key={j.id}
+                  href={`/tasks?task=${j.id}&report=new`}
+                  onClick={() => setPicking(false)}
+                  className="flex min-h-[52px] flex-col justify-center rounded-xl px-2 py-2 transition hover:bg-surface-soft"
+                >
+                  <span className="truncate text-sm font-semibold text-ink">{j.title}</span>
+                  {j.sub && <span className="truncate text-xs text-ink-muted">{j.sub}</span>}
+                </Link>
+              ))}
+            </div>
+          )}
+        </Modal>
+      )}
     </>
   );
 }

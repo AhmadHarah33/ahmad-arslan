@@ -118,6 +118,8 @@ export default function CustomerModal({
   // needs to be read-only.
   const editable = true;
   const manager = isManager(profile);
+  // An existing customer opens as a read-only card; the form is behind "Edit".
+  const [viewing, setViewing] = useState(!!customer);
 
   const [name, setName] = useState(customer?.name ?? "");
   const [contactPerson, setContactPerson] = useState(customer?.contact_person ?? "");
@@ -335,6 +337,185 @@ export default function CustomerModal({
       </div>
     </div>
   );
+
+  if (viewing && customer) {
+    const phone = (customer.contact_info ?? "").trim();
+    const dialable = phone.replace(/[^\d+]/g, "");
+    const nameOf = <T extends { id: string; name: string }>(list: T[], id: string) =>
+      list.find((x) => x.id === id)?.name ?? "";
+    const savedMachines = machines.filter((m) => m.id);
+    const firstCity = nameOf(cities, savedMachines[0]?.cityId ?? "") || customer.location;
+    const mapsQuery = [customer.name, firstCity].filter(Boolean).join(", ");
+    const warrantyIn = autoWarranty ? warranty!.state === "in" : customer.status === "active";
+    const section = "rounded-[20px] bg-surface p-4";
+    return (
+      <Modal
+        title={t("customers.one")}
+        onClose={onClose}
+        wide
+        footer={
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-semibold text-ink transition hover:opacity-80"
+              onClick={() => setViewing(false)}
+            >
+              ✎ {t("common.edit")}
+            </button>
+            <span className="flex-1" />
+            <button
+              type="button"
+              className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90"
+              onClick={onClose}
+            >
+              {t("common.close")}
+            </button>
+          </div>
+        }
+      >
+        <div className="space-y-4">
+          {!customer.is_approved && (
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-surface-border px-3 py-2.5">
+              <PendingBadge action={customer.pending_action} />
+              <p className="text-xs text-ink-faint">{t("approval.pendingExplain")}</p>
+            </div>
+          )}
+
+          <section className="flex items-center gap-3 rounded-[20px] bg-brand-800 p-4 text-white">
+            <span
+              aria-hidden="true"
+              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-emerald-500 text-base font-semibold"
+            >
+              {initialsOf(customer.name)}
+            </span>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <span className="text-[17px] font-semibold leading-snug">{customer.name}</span>
+              <span className="truncate text-xs text-brand-200">
+                {[customer.contact_person, firstCity].filter(Boolean).join(" · ") || "—"}
+              </span>
+            </div>
+            <div className="flex shrink-0 flex-col items-end gap-1">
+              <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-800">
+                {t(warrantyIn ? "customers.warrantyIn" : "customers.warrantyOut")}
+              </span>
+              {warranty?.end && (
+                <span className="text-[11px] text-brand-200">{formatDate(warranty.end)}</span>
+              )}
+            </div>
+          </section>
+
+          {(phone || mapsQuery) && (
+            <section className="grid grid-cols-2 gap-2">
+              {phone && dialable.length >= 6 ? (
+                <a
+                  href={`tel:${dialable}`}
+                  className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-surface text-sm font-semibold text-brand-600"
+                >
+                  📞 {phone}
+                </a>
+              ) : (
+                <span className="flex h-12 items-center justify-center rounded-[14px] bg-surface text-sm text-ink-muted">
+                  {phone || t("customers.noPhoneYet")}
+                </span>
+              )}
+              {mapsQuery && (
+                <a
+                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-surface text-sm font-semibold text-brand-600"
+                >
+                  📍 {t("taskView.maps")}
+                </a>
+              )}
+            </section>
+          )}
+
+          <section className={section}>
+            <p className="label">{t("customers.machines")}</p>
+            {savedMachines.length === 0 ? (
+              <p className="text-sm text-ink-faint">—</p>
+            ) : (
+              <ul className="divide-y divide-surface-border">
+                {savedMachines.map((m) => (
+                  <li key={m.id!} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
+                    <span className="font-semibold text-ink">
+                      {[nameOf(companies, m.companyId), nameOf(models, m.modelId)].filter(Boolean).join(" ") || "—"}
+                    </span>
+                    {m.serial && <span className="text-xs text-ink-muted">SN {m.serial}</span>}
+                    {nameOf(cities, m.cityId) && (
+                      <span className="text-xs text-ink-muted">{nameOf(cities, m.cityId)}</span>
+                    )}
+                    {m.warrantyEnd && (
+                      <span className="ml-auto text-xs text-ink-muted">
+                        {t("customers.warrantyEnds")} {formatDate(m.warrantyEnd)}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          {links.length > 0 && (
+            <section className={`${section} space-y-1.5`}>
+              <p className="label">{t("customers.links")}</p>
+              {links.map((l, i) => (
+                <a
+                  key={i}
+                  href={l.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block truncate rounded-lg bg-surface-soft px-3 py-2 text-sm font-medium text-brand-600"
+                >
+                  🔗 {l.label || l.url}
+                </a>
+              ))}
+            </section>
+          )}
+
+          <section className={section}>
+            <p className="label">{t("report.section")}</p>
+            <CustomerReports customerId={customer.id} />
+          </section>
+
+          <section className={section}>
+            <p className="label">{t("customers.agreements")}</p>
+            <CustomerAgreements customerId={customer.id} />
+          </section>
+
+          <section className={section}>
+            <p className="label">{t("doc.title")}</p>
+            <CustomerDocuments customerId={customer.id} />
+          </section>
+
+          <section className={section}>
+            <p className="label">{t("customers.serviceHistory")}</p>
+            <HistoryFileButton customerId={customer.id} />
+            <ServiceHistory customerId={customer.id} />
+          </section>
+
+          <section className={section}>
+            <p className="label">{t("customers.properties")}</p>
+            <CustomFields
+              entity="customer"
+              hideNames={["Brand", "Warranty"]}
+              recordId={customer.id}
+              canManage={false}
+              canEditValues={false}
+            />
+          </section>
+
+          <section className={section}>
+            <p className="label">{t("customers.qr")}</p>
+            <div className="rounded-lg bg-white p-2 inline-block">
+              <QrCode value={customerQrValue(customer.name)} size={120} />
+            </div>
+          </section>
+        </div>
+      </Modal>
+    );
+  }
 
   return (
     <Modal

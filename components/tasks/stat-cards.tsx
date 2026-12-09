@@ -35,13 +35,15 @@ export default function TaskStatCards({
 }) {
   const t = useT();
   const toggle = (f: CardFilter) => onFilter(filter === f ? "all" : f);
-  const open = counts.todo + counts.in_progress;
+  // Everything not done, the same number Home shows.
+  const open = counts.todo + counts.in_progress + counts.pending_approval + counts.stuck;
   const openSub = [
     `${counts.todo} ${t(statusKey("todo")).toLowerCase()}`,
     `${counts.in_progress} ${t(statusKey("in_progress")).toLowerCase()}`,
     counts.pending_approval > 0
       ? `${counts.pending_approval} ${t(statusKey("pending_approval")).toLowerCase()}`
       : "",
+    counts.stuck > 0 ? `${counts.stuck} ${t(statusKey("stuck")).toLowerCase()}` : "",
   ]
     .filter(Boolean)
     .join(" · ");
@@ -92,7 +94,7 @@ export default function TaskStatCards({
           active={filter === "open"}
           onClick={() => toggle("open")}
           label={t("tasks.openTasks")}
-          value={<CountUp value={open} decimals={1} mutedDecimals />}
+          value={<CountUp value={open} />}
           foot={openSub}
         />
       </Reveal>
@@ -103,7 +105,7 @@ export default function TaskStatCards({
           active={filter === "stuck"}
           onClick={() => toggle("stuck")}
           label={t(statusKey("stuck"))}
-          value={<CountUp value={counts.stuck} decimals={1} mutedDecimals />}
+          value={<CountUp value={counts.stuck} />}
           foot={stuckSub}
         />
       </Reveal>
@@ -113,7 +115,7 @@ export default function TaskStatCards({
           active={filter === "mine"}
           onClick={() => toggle("mine")}
           label={t("tasks.mineOpen")}
-          value={<CountUp value={mineOpen} decimals={1} mutedDecimals />}
+          value={<CountUp value={mineOpen} />}
           foot={mineHigh > 0 ? `${mineHigh} ${t("tasks.highSub")}` : ""}
         />
       </Reveal>

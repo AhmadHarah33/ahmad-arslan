@@ -26,7 +26,7 @@ import type {
   AssigneeLite,
   City,
   Company,
-  Customer,
+  CustomerLite,
   CustomerMachine,
   MachineModel,
   Profile,
@@ -44,7 +44,6 @@ import TaskModal from "./task-modal";
 import { toastErr } from "@/lib/toast";
 
 type Engineer = Profile;
-type CustomerLite = Pick<Customer, "id" | "name">;
 type CustomerMachineLite = Pick<
   CustomerMachine,
   "id" | "customer_id" | "city_id" | "company_id" | "model_id" | "serial_number"
@@ -90,11 +89,30 @@ function useIsDesktop() {
   return desktop;
 }
 
-type TaskFilter = "all" | "mine" | "high" | "done" | "open" | "stuck";
+type TaskFilter =
+  | "all"
+  | "mine"
+  | "high"
+  | "done"
+  | "open"
+  | "stuck"
+  // Reached from a Home card (/tasks?filter=…); shown as a removable chip.
+  | "approval"
+  | "unassigned"
+  | "nodue"
+  | "my_stuck"
+  | "my_new";
+const LINK_FILTERS: TaskFilter[] = ["mine", "high", "open", "stuck", "approval", "unassigned", "nodue", "my_stuck", "my_new"];
+// The last chip picked is remembered on this device, so the board opens the
+// way the user left it.
+const SAVED_FILTER = "tasks.filter";
+const SAVED_VIEW = "tasks.view";
 
 export default function TasksBoard({
   openNewOnMount = false,
   openTaskId,
+  openReport,
+  initialFilter,
   profile,
   initialTasks,
   engineers,
@@ -110,6 +128,10 @@ export default function TasksBoard({
   openNewOnMount?: boolean;
   // /tasks?task=<id> (a notification) opens that task's window.
   openTaskId?: string;
+  // …&report=new starts a report on it, …&report=<id> opens that report.
+  openReport?: string;
+  // /tasks?filter=<id> from a Home card.
+  initialFilter?: string;
   profile: Profile;
   initialTasks: Task[];
   engineers: Engineer[];
@@ -129,9 +151,38 @@ export default function TasksBoard({
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
-  const [view, setView] = useState<"board" | "list">("board");
+  const [view, setViewState] = useState<"board" | "list">("board");
   const [query, setQuery] = useState("");
-  const [filter, setFilter] = useState<TaskFilter>("all");
+  const [filter, setFilterState] = useState<TaskFilter>(() =>
+    LINK_FILTERS.includes(initialFilter as TaskFilter) ? (initialFilter as TaskFilter) : "all"
+  );
+  // A link's filter wins; otherwise restore what this device used last.
+  useEffect(() => {
+    if (LINK_FILTERS.includes(initialFilter as TaskFilter)) {
+      setFilterState(initialFilter as TaskFilter);
+      return;
+    }
+    try {
+      const f = localStorage.getItem(SAVED_FILTER) as TaskFilter | null;
+      if (f && ["all", "mine", "high", "stuck"].includes(f)) setFilterState(f);
+      const v = localStorage.getItem(SAVED_VIEW);
+      if (v === "board" || v === "list") setViewState(v);
+    } catch {}
+  }, [initialFilter]);
+  const setFilter = (f: TaskFilter) => {
+    setFilterState(f);
+    try {
+      if (["all", "mine", "high", "stuck"].includes(f)) localStorage.setItem(SAVED_FILTER, f);
+    } catch {}
+  };
+  const setView = (v: "board" | "list") => {
+    setViewState(v);
+    try {
+      localStorage.setItem(SAVED_VIEW, v);
+    } catch {}
+  };
+  const [pendingReport, setPendingReport] = useState(openReport);
+  useEffect(() => setPendingReport(openReport), [openReport, openTaskId]);
   // Columns the user has expanded past COLUMN_LIMIT (Done is the long one).
   const [expanded, setExpanded] = useState<Set<TaskStatus>>(() => new Set());
   const [activeId, setActiveId] = useState<string | null>(null);
@@ -177,7 +228,13 @@ export default function TasksBoard({
       if (filter === "high" && tk.priority !== "high") return false;
       if (filter === "done" && tk.status !== "done") return false;
       if (filter === "stuck" && tk.status !== "stuck") return false;
-      if (filter === "open" && tk.status !== "todo" && tk.status !== "in_progress") return false;
+      if (filter === "open" && tk.status === "done") return false;
+      if (filter === "approval" && tk.status !== "pending_approval") return false;
+      if (filter === "unassigned" && (tk.status === "done" || tk.assignees.length > 0)) return false;
+      if (filter === "nodue" && (tk.status === "done" || tk.status === "pending_approval" || tk.due_date)) return false;
+      const isMine = tk.assignees.some((a) => a.id === profile.id);
+      if (filter === "my_stuck" && (!isMine || tk.status !== "stuck")) return false;
+      if (filter === "my_new" && (!isMine || tk.status !== "todo")) return false;
       if (q) {
         const hay = `${tk.title} ${customerName(tk.customer_id)}`.toLowerCase();
         if (!hay.includes(q)) return false;
@@ -411,7 +468,18 @@ export default function TasksBoard({
     { id: "all", label: t("tasks.filterAll") },
     { id: "mine", label: t("tasks.filterMine") },
     { id: "high", label: t("tasks.filterHigh") },
+    { id: "stuck", label: t("status.stuck") },
   ];
+  // A filter that came from a Home card and has no chip of its own.
+  const linkLabel: Partial<Record<TaskFilter, string>> = {
+    open: t("tasks.openTasks"),
+    approval: t("status.pending_approval"),
+    unassigned: t("act.unassigned"),
+    nodue: t("act.noDue"),
+    my_stuck: t("act.myStuck"),
+    my_new: t("act.myNew"),
+  };
+  const extraChip = linkLabel[filter];
 
   const empty = visible.length === 0;
 
@@ -456,7 +524,7 @@ export default function TasksBoard({
           ))}
         </div>
 
-        <label className="flex h-11 items-center gap-2 rounded-full bg-surface px-4 text-[13px] text-ink-faint">
+        <label className="order-last flex h-11 w-full items-center gap-2 rounded-full bg-surface px-4 text-[13px] text-ink-faint sm:order-none sm:w-auto">
           <SearchIcon className="h-4 w-4 shrink-0" />
           <input
             type="search"
@@ -464,7 +532,7 @@ export default function TasksBoard({
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t("tasks.search")}
             aria-label={t("tasks.search")}
-            className="w-32 bg-transparent text-ink outline-none placeholder:text-ink-faint sm:w-44"
+            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-faint sm:w-44 sm:flex-none"
           />
         </label>
 
@@ -481,7 +549,10 @@ export default function TasksBoard({
 
       <Fab onClick={() => openNew()} label={t("task.create")} />
 
-      {/* Stat cards: each one is also a filter */}
+      {/* Stat cards: each one is also a filter. Desktop only: on a phone they
+          pushed the tasks two screens down; the chips below carry the same
+          filters there. */}
+      <div className="hidden md:block">
       <TaskStatCards
         counts={counts}
         total={total}
@@ -493,18 +564,42 @@ export default function TasksBoard({
         filter={filter}
         onFilter={(f) => setFilter(f)}
       />
+      </div>
 
       {/* Filters */}
       <div role="tablist" className="seg max-w-full self-start overflow-x-auto">
+        {extraChip && (
+          <button
+            type="button"
+            role="tab"
+            aria-selected
+            onClick={() => setFilter("all")}
+            className="seg-btn seg-btn-on whitespace-nowrap"
+          >
+            {extraChip}
+            <span className="text-xs font-normal text-ink-faint">{visible.length} ✕</span>
+          </button>
+        )}
         {filterChips.map((f) => {
-          const n = f.id === "all" ? total : f.id === "mine" ? mineTasks.length : highCount;
+          const n =
+            f.id === "all"
+              ? total
+              : f.id === "mine"
+                ? mineTasks.length
+                : f.id === "stuck"
+                  ? counts.stuck
+                  : highCount;
+          // Stuck has its own card on desktop; the chip is for phones.
+          if (f.id === "stuck" && n === 0) return null;
           return (
             <button
               key={f.id}
               role="tab"
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`seg-btn whitespace-nowrap ${filter === f.id ? "seg-btn-on" : ""}`}
+              className={`seg-btn whitespace-nowrap ${filter === f.id ? "seg-btn-on" : ""} ${
+                f.id === "stuck" ? "md:hidden" : ""
+              }`}
             >
               {f.label}
               <span className="text-xs font-normal text-ink-faint">{n}</span>
@@ -621,7 +716,11 @@ export default function TasksBoard({
           customerMachines={customerMachines}
           task={modal.task}
           initialStatus={modal.status}
-          onClose={() => setModal({ open: false, task: null, status: "todo" })}
+          openReport={modal.task && modal.task.id === openTaskId ? pendingReport : undefined}
+          onClose={() => {
+            setPendingReport(undefined);
+            setModal({ open: false, task: null, status: "todo" });
+          }}
           onSaved={(t) => {
             upsertLocal(t);
             setModal({ open: false, task: null, status: "todo" });
@@ -630,6 +729,8 @@ export default function TasksBoard({
           // Activity can be filled in straight away), so the board just takes
           // the new card and leaves the dialog alone.
           onCreated={(t) => upsertLocal(t)}
+          // A status change from the job view keeps the dialog open.
+          onUpdated={(t) => upsertLocal(t)}
           onDeleted={(id) => {
             removeLocal(id);
             setModal({ open: false, task: null, status: "todo" });

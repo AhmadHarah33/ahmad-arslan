@@ -5,7 +5,7 @@ import { CURRENCY_SYMBOLS, STATUS_VAR, TASK_CURRENCIES, TASK_PRIORITIES, TASK_ST
 import type {
   City,
   Company,
-  Customer,
+  CustomerLite,
   CustomerMachine,
   MachineModel,
   Profile,
@@ -20,6 +20,7 @@ import {
   addAssignee,
   createTask,
   deleteTask,
+  moveTask,
   removeAssignee,
   setLeadAssignee,
   updateTask,
@@ -41,6 +42,7 @@ import { formatAmount, sanitizeAmount } from "@/lib/money";
 import { createCity, createModel } from "@/app/(app)/catalog/actions";
 import { createCustomer } from "@/app/(app)/customers/actions";
 import { toastErr } from "@/lib/toast";
+import { formatDate } from "@/lib/dates";
 import DateInput from "@/components/date-input";
 
 type CustomerMachineLite = Pick<
@@ -61,11 +63,13 @@ export default function TaskModal({
   onClose,
   onSaved,
   onCreated,
+  onUpdated,
   onDeleted,
+  openReport,
 }: {
   profile: Profile;
   engineers: Profile[];
-  customers: Pick<Customer, "id" | "name">[];
+  customers: CustomerLite[];
   companies: Company[];
   cities: City[];
   models: MachineModel[];
@@ -78,7 +82,11 @@ export default function TaskModal({
   // Called after a *create* instead of onSaved, so the board picks the new
   // task up while this modal stays open.
   onCreated?: (t: Task) => void;
+  // A status change made from the job view (the dialog stays open).
+  onUpdated?: (t: Task) => void;
   onDeleted: (id: string) => void;
+  // From a Home shortcut: "new" starts a report, an id opens that report.
+  openReport?: string;
 }) {
   const t = useT();
   // A brand new task has no id, so custom-field values have nothing to
@@ -90,6 +98,10 @@ export default function TaskModal({
   const current = task ?? createdTask;
   const isNew = !current;
   const editable = isNew || canEditTask(profile, current!);
+  // An existing task opens as a read-first job card; the form is one tap
+  // ("Edit") away, so nobody changes a job by accident.
+  const [viewing, setViewing] = useState(!isNew);
+  const [viewTask, setViewTask] = useState<Task | null>(task);
 
   const [title, setTitle] = useState(task?.title ?? "");
   const [description, setDescription] = useState(task?.description ?? "");
@@ -392,6 +404,28 @@ export default function TaskModal({
       {t("task.onlyOwn")}
     </p>
   );
+
+  if (viewing && viewTask) {
+    return (
+      <TaskView
+        task={viewTask}
+        profile={profile}
+        editable={editable}
+        customers={customers}
+        companies={companies}
+        cities={cities}
+        models={models}
+        onClose={onClose}
+        onEdit={() => setViewing(false)}
+        openReport={openReport}
+        onChanged={(next) => {
+          setViewTask(next);
+          setStatus(next.status);
+          (onUpdated ?? onSaved)(next);
+        }}
+      />
+    );
+  }
 
   return (
     <Modal
@@ -953,5 +987,208 @@ function AssigneeSection({
         <span className="text-sm text-ink-faint">{t("task.unassigned")}</span>
       )}
     </div>
+  );
+}
+
+/* ------------------------------ Job view ------------------------------ */
+
+// What an engineer needs on site, read-first: who, where, how to reach them,
+// what's wrong, the reports. Changing the job is behind "Edit".
+function TaskView({
+  task,
+  profile,
+  editable,
+  customers,
+  companies,
+  cities,
+  models,
+  onClose,
+  onEdit,
+  onChanged,
+  openReport,
+}: {
+  openReport?: string;
+  task: Task;
+  profile: Profile;
+  editable: boolean;
+  customers: CustomerLite[];
+  companies: Company[];
+  cities: City[];
+  models: MachineModel[];
+  onClose: () => void;
+  onEdit: () => void;
+  onChanged: (t: Task) => void;
+}) {
+  const t = useT();
+  const [busy, setBusy] = useState(false);
+  const customer = customers.find((c) => c.id === task.customer_id) ?? null;
+  const city = cities.find((c) => c.id === task.city_id)?.name ?? customer?.location ?? "";
+  const machine = [
+    companies.find((c) => c.id === task.company_id)?.name,
+    models.find((m) => m.id === task.model_id)?.name,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const phone = (customer?.contact_info ?? "").trim();
+  const dialable = phone.replace(/[^\d+]/g, "");
+  const mapsQuery = [customer?.name, city].filter(Boolean).join(", ");
+
+  async function setStatusTo(next: TaskStatus) {
+    if (busy) return;
+    setBusy(true);
+    const r = await moveTask(task.id, next, task.position);
+    setBusy(false);
+    if ("error" in r && r.error) return toastErr(r.error);
+    if (r.task) onChanged(r.task as Task);
+  }
+
+  const primary =
+    task.status === "todo"
+      ? { label: t("taskView.start"), to: "in_progress" as TaskStatus }
+      : task.status === "in_progress" || task.status === "stuck"
+        ? { label: t("taskView.markDone"), to: "done" as TaskStatus }
+        : null;
+
+  const row = (label: string, value: React.ReactNode) => (
+    <div className="flex items-start gap-3 py-2.5">
+      <span className="w-24 shrink-0 text-xs font-medium text-ink-muted">{label}</span>
+      <span className="min-w-0 flex-1 text-sm text-ink">{value}</span>
+    </div>
+  );
+
+  return (
+    <Modal
+      title={t("task.one")}
+      onClose={onClose}
+      xl
+      footer={
+        <div className="flex items-center gap-2">
+          {editable && (
+            <button
+              type="button"
+              className="h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-semibold text-ink transition hover:opacity-80"
+              onClick={onEdit}
+            >
+              ✎ {t("common.edit")}
+            </button>
+          )}
+          <span className="flex-1" />
+          {primary && editable && (
+            <button
+              type="button"
+              disabled={busy}
+              className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90 disabled:opacity-50"
+              onClick={() => setStatusTo(primary.to)}
+            >
+              {busy ? t("common.saving") : primary.label}
+            </button>
+          )}
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-4 bg-[rgb(var(--canvas))] p-4 md:p-6">
+        {/* Header */}
+        <section className="flex flex-col gap-2.5 rounded-[20px] bg-brand-800 p-4 text-white">
+          <div className="flex flex-wrap items-center gap-2 text-[11px]">
+            <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-[3px] font-semibold">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${STATUS_VAR[task.status]}))` }} />
+              {t(statusKey(task.status))}
+            </span>
+            <span className="text-brand-200">{task.due_date ? formatDate(task.due_date) : t("task.noDue")}</span>
+            <span className="flex-1" />
+            <span className="flex items-center gap-1.5 text-brand-200">
+              <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${PRIORITY_VAR[task.priority]}))` }} />
+              {t(priorityKey(task.priority))}
+            </span>
+          </div>
+          <h2 className="text-lg font-semibold leading-snug">{task.title || t("task.untitled")}</h2>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-brand-200">
+            <span className="flex">
+              {task.assignees.slice(0, 5).map((a) => (
+                <span key={a.id} className="-mr-1.5 rounded-full ring-2 ring-brand-800">
+                  <Avatar id={a.id} name={a.full_name || a.first_name} size={24} solid />
+                </span>
+              ))}
+            </span>
+            <span className="pl-2">
+              {task.assignees.length
+                ? task.assignees.map((a) => (a.id === profile.id ? t("task.you") : a.first_name || a.full_name)).join(", ")
+                : t("task.unassigned")}
+            </span>
+          </div>
+        </section>
+
+        {task.status === "pending_approval" && (
+          <p className="rounded-xl border border-dashed border-surface-border px-3 py-2.5 text-xs text-ink-muted">
+            {t("task.pendingApprovalBanner")}
+          </p>
+        )}
+
+        {/* Customer + machine */}
+        <section className="rounded-[20px] bg-surface px-4 py-1.5">
+          <div className="divide-y divide-surface-border">
+            {row(t("task.customer"), customer ? <span className="font-semibold">{customer.name}</span> : <span className="text-ink-faint">{t("task.noCustomer")}</span>)}
+            {customer?.contact_person ? row(t("taskView.contact"), customer.contact_person) : null}
+            {phone
+              ? row(
+                  t("taskView.phone"),
+                  dialable.length >= 6 ? (
+                    <a href={`tel:${dialable}`} className="font-semibold text-brand-600">
+                      📞 {phone}
+                    </a>
+                  ) : (
+                    phone
+                  )
+                )
+              : null}
+            {city || customer
+              ? row(
+                  t("task.city"),
+                  <span className="flex flex-wrap items-center gap-x-3">
+                    <span>{city || "—"}</span>
+                    {mapsQuery && (
+                      <a
+                        href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-sm font-medium text-brand-600"
+                      >
+                        📍 {t("taskView.maps")}
+                      </a>
+                    )}
+                  </span>
+                )
+              : null}
+            {machine ? row(t("taskView.machine"), machine) : null}
+          </div>
+        </section>
+
+        {/* Problem */}
+        <section className="rounded-[20px] bg-surface p-4">
+          <p className="label">{t("taskView.problem")}</p>
+          {task.description?.trim() ? (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{task.description}</p>
+          ) : (
+            <p className="text-sm text-ink-faint">{t("taskView.noDescription")}</p>
+          )}
+        </section>
+
+        {/* Reports: writing one is the main job on site */}
+        <section className="rounded-[20px] bg-surface p-4">
+          <TaskReports taskId={task.id} editable={editable} autoOpen={openReport} />
+        </section>
+
+        {/* Parts used (read-only here; change them in Edit) */}
+        <section className="rounded-[20px] bg-surface p-4">
+          <div className="mb-2 flex items-center justify-between">
+            <p className="text-sm font-bold text-ink">{t("task.partsUsed")}</p>
+            <DownloadPdfButton taskId={task.id} />
+          </div>
+          <TaskParts taskId={task.id} editable={false} currencySymbol={CURRENCY_SYMBOLS[task.parts_currency ?? "TRY"]} />
+        </section>
+
+        {!editable && <p className="text-center text-xs text-ink-faint">{t("task.onlyOwn")}</p>}
+      </div>
+    </Modal>
   );
 }

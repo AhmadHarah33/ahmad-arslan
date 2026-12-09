@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import ActionCards from "@/components/dashboard/action-cards";
+import type { ActionItem } from "@/lib/home-actions";
 import { useLanguage, useT } from "@/lib/i18n/provider";
 import type { OrganizerData } from "@/lib/dashboard.organizer";
 import type { SharedLink } from "@/lib/shared-links";
@@ -16,12 +18,14 @@ const WARN = "rgb(var(--tone-warn))";
 const STUCK = "rgb(var(--tone-stuck))";
 
 export default function OrganizerHome({
+  actions,
   greeting,
   today,
   data,
   links,
   canEditLinks,
 }: {
+  actions: ActionItem[];
   greeting: { hello: string; name: string };
   today: string;
   data: OrganizerData;
@@ -61,6 +65,11 @@ export default function OrganizerHome({
             {t("dash.newAgreement")}
           </Link>
         </div>
+      </Reveal>
+
+      {/* What is waiting on me: each card opens exactly that list or item. */}
+      <Reveal delay={40}>
+        <ActionCards items={actions} />
       </Reveal>
 
       <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1.05fr_1.4fr]">
@@ -104,7 +113,7 @@ export default function OrganizerHome({
           <Attention
             href="/agreements"
             label={t("org.visitsWeek")}
-            value={<CountUp value={data.visitsWeek.total} decimals={1} mutedDecimals />}
+            value={<CountUp value={data.visitsWeek.total} />}
             foot={
               <>
                 <b className={data.visitsWeek.late ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
@@ -119,7 +128,7 @@ export default function OrganizerHome({
           <Attention
             href="/agreements"
             label={t("dash.warrantyEnding")}
-            value={<CountUp value={data.warrantyEnding} decimals={1} mutedDecimals />}
+            value={<CountUp value={data.warrantyEnding} />}
             foot={t("org.within30")}
           />
         </Reveal>
@@ -127,7 +136,7 @@ export default function OrganizerHome({
           <Attention
             href="/spare-parts"
             label={t("dash.lowStock")}
-            value={<CountUp value={data.lowStock.count} decimals={1} mutedDecimals />}
+            value={<CountUp value={data.lowStock.count} />}
             foot={
               <>
                 <b className={data.lowStock.out ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
@@ -169,8 +178,6 @@ function Queue({ data }: { data: OrganizerData }) {
           <span className="block text-sm opacity-75 sm:text-[15px]">{t("head.waitingApproval")}</span>
           <CountUp
             value={data.approvalsTotal}
-            decimals={1}
-            mutedDecimals
             className="text-[64px] font-semibold leading-[0.95] tracking-[-0.05em] sm:text-[88px] [&_.text-ink-faint]:text-surface [&_.text-ink-faint]:opacity-45"
           />
         </div>
@@ -196,7 +203,7 @@ function Queue({ data }: { data: OrganizerData }) {
                 </span>
               )}
               <Link
-                href="/tasks"
+                href={`/tasks?task=${a.id}`}
                 className="done-btn flex min-h-[44px] shrink-0 items-center rounded-full px-5 text-sm font-semibold transition active:scale-95"
               >
                 {t("head.review")}

@@ -123,6 +123,11 @@ export interface Customer {
   company?: Pick<Company, "id" | "name"> | null;
 }
 
+// What task screens need about a customer: name to pick it, contact details
+// to show on the job.
+export type CustomerLite = Pick<Customer, "id" | "name"> &
+  Partial<Pick<Customer, "location" | "contact_person" | "contact_info">>;
+
 export interface SparePartPhoto {
   id: string;
   spare_part_id: string;

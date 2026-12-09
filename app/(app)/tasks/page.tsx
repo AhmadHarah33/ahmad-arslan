@@ -4,14 +4,14 @@ import { loadFields } from "@/lib/fields.server";
 import { generateDueAgreementVisits } from "@/lib/agreements.server";
 import { TASK_SELECT, normalizeTasks } from "@/lib/tasks.server";
 import TasksBoard from "@/components/tasks/board";
-import type { City, Company, Customer, CustomerMachine, MachineModel, Profile } from "@/lib/types";
+import type { City, Company, CustomerLite, CustomerMachine, MachineModel, Profile } from "@/lib/types";
 
 const DONE_WINDOW_DAYS = 60;
 
 export default async function TasksPage({
   searchParams,
 }: {
-  searchParams?: { new?: string; all?: string; task?: string };
+  searchParams?: { new?: string; all?: string; task?: string; filter?: string; report?: string };
 }) {
   const profile = await requireProfile();
 
@@ -51,7 +51,7 @@ export default async function TasksPage({
           .eq("status", "done")
           .lt("completed_at", cutoff),
     supabase.from("profiles").select("*").order("full_name"),
-    supabase.from("customers").select("id, name").order("name"),
+    supabase.from("customers").select("id, name, location, contact_person, contact_info").order("name"),
     supabase.from("companies").select("*").order("name"),
     supabase.from("cities").select("*").order("name"),
     supabase.from("machine_models").select("*").order("name"),
@@ -86,10 +86,12 @@ export default async function TasksPage({
     <TasksBoard
       openNewOnMount={searchParams?.new === "1"}
       openTaskId={searchParams?.task}
+      openReport={searchParams?.report}
+      initialFilter={searchParams?.filter}
       profile={profile}
       initialTasks={taskList}
       engineers={(engineers ?? []) as Profile[]}
-      customers={(customers ?? []) as Pick<Customer, "id" | "name">[]}
+      customers={(customers ?? []) as CustomerLite[]}
       companies={(companies ?? []) as Company[]}
       cities={(cities ?? []) as City[]}
       models={(models ?? []) as MachineModel[]}

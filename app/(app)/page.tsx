@@ -20,6 +20,7 @@ import { canEditData } from "@/lib/permissions";
 import { buildOrganizerData } from "@/lib/dashboard.organizer";
 import { addDays } from "@/lib/agreements";
 import type { SparePart, TaskStatus } from "@/lib/types";
+import { engineerActions, managerActions, type OpenReport } from "@/lib/home-actions";
 
 const SYMBOLS: Record<string, string> = { TRY: "₺", EUR: "€", USD: "$" };
 
@@ -170,6 +171,31 @@ export default async function DashboardPage() {
     }
   }
 
+  // ---- "Needs you now" cards ----------------------------------------------
+  // Open reports (drafts and ones waiting for the customer), extra hours and
+  // customer edits waiting for approval. Each query is allowed to fail quietly
+  // (table not there yet) so Home never breaks over a card.
+  const manager = profile.role === "head" || profile.role === "organizer";
+  const [repRes, otRes, custRes, machRes] = await Promise.all([
+    supabase
+      .from("service_reports")
+      .select("id, task_id, status, engineer_id, engineers, updated_at")
+      .in("status", ["draft", "awaiting_customer"]),
+    profile.role === "head"
+      ? supabase.from("overtime_entries").select("id", { count: "exact", head: true }).eq("status", "pending")
+      : Promise.resolve({ count: 0 }),
+    manager
+      ? supabase.from("customers").select("id", { count: "exact", head: true }).eq("is_approved", false)
+      : Promise.resolve({ count: 0 }),
+    manager
+      ? supabase.from("customer_machines").select("id", { count: "exact", head: true }).eq("is_approved", false)
+      : Promise.resolve({ count: 0 }),
+  ]);
+  const openReports = ((repRes as { data: unknown }).data ?? []) as OpenReport[];
+  const overtimePending = (otRes as { count: number | null }).count ?? 0;
+  const customerEdits =
+    ((custRes as { count: number | null }).count ?? 0) + ((machRes as { count: number | null }).count ?? 0);
+
   // The Shared drives card. If the table is not there yet, fall back to the two
   // default folders (read-only) rather than failing the page.
   const { data: linkRows, error: linkError } = await supabase
@@ -199,8 +225,31 @@ export default async function DashboardPage() {
             .join(" · "),
         };
       });
+    const engData = buildEngineerData({ profileId: profile.id, tasks: allTasks, today, partsByTask, myVisits });
+    const custIds = Array.from(
+      new Set(allTasks.filter((task) => task.status !== "done" && isMine(task)).map((task) => task.customer_id).filter(Boolean))
+    ) as string[];
+    const { data: custRows } = custIds.length
+      ? await supabase.from("customers").select("id, name").in("id", custIds)
+      : { data: [] as { id: string; name: string }[] };
+    const custName = new Map((custRows ?? []).map((c) => [c.id as string, c.name as string]));
+    const actions = engineerActions({
+      t,
+      profileId: profile.id,
+      tasks: allTasks,
+      reports: openReports,
+      customerName: (id) => (id ? custName.get(id) ?? "" : ""),
+      visitToday: engData.visitToday,
+    });
+    // Open jobs for the "New report" shortcut: pick one, land in its report.
+    const reportJobs = allTasks
+      .filter((task) => task.status !== "done" && isMine(task))
+      .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
+      .map((task) => ({ id: task.id, title: task.title, sub: task.customer_id ? custName.get(task.customer_id) ?? "" : "" }));
     return (
       <EngineerHome
+        actions={actions}
+        reportJobs={reportJobs}
         links={links}
         canEditLinks={canEditLinks}
         greeting={{
@@ -208,7 +257,7 @@ export default async function DashboardPage() {
           name: profile.first_name || profile.full_name || "there",
         }}
         today={today}
-        data={buildEngineerData({ profileId: profile.id, tasks: allTasks, today, partsByTask, myVisits })}
+        data={engData}
       />
     );
   }
@@ -241,6 +290,16 @@ export default async function DashboardPage() {
     });
     return (
       <OrganizerHome
+        actions={managerActions({
+          t,
+          role: "organizer",
+          today,
+          tasks: allTasks,
+          overtimePending,
+          customerEdits,
+          warrantyEnding: stats.warrantyEnding.count,
+          oldReports: openReports,
+        })}
         links={links}
         canEditLinks={canEditLinks}
         greeting={{
@@ -274,6 +333,16 @@ export default async function DashboardPage() {
     });
     return (
       <HeadHome
+        actions={managerActions({
+          t,
+          role: "head",
+          today,
+          tasks: allTasks,
+          overtimePending,
+          customerEdits,
+          warrantyEnding: stats.warrantyEnding.count,
+          oldReports: openReports,
+        })}
         links={links}
         canEditLinks={canEditLinks}
         greeting={{

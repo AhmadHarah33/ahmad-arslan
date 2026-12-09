@@ -2,6 +2,8 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import ActionCards from "@/components/dashboard/action-cards";
+import type { ActionItem } from "@/lib/home-actions";
 import { useLanguage, useT } from "@/lib/i18n/provider";
 import { statusKey } from "@/lib/i18n/task-keys";
 import type { HeadData } from "@/lib/dashboard.head";
@@ -21,12 +23,14 @@ const STUCK = "rgb(var(--tone-stuck))";
 export const CARD = "rounded-[28px] dark-card border border-surface-border bg-surface shadow-card";
 
 export default function HeadHome({
+  actions,
   greeting,
   today,
   data,
   links,
   canEditLinks,
 }: {
+  actions: ActionItem[];
   greeting: { hello: string; name: string };
   today: string;
   data: HeadData;
@@ -65,6 +69,11 @@ export default function HeadHome({
         </div>
       </Reveal>
 
+      {/* What is waiting on me: each card opens exactly that list or item. */}
+      <Reveal delay={40}>
+        <ActionCards items={actions} />
+      </Reveal>
+
       <Reveal delay={80}>
         <Hero data={data} today={today} locale={locale} />
       </Reveal>
@@ -73,9 +82,9 @@ export default function HeadHome({
         <Reveal delay={120}>
           <Attention
             inverted
-            href="/tasks"
+            href="/tasks?filter=stuck"
             label={t("head.stuckTasks")}
-            value={<CountUp value={data.stuck.count} decimals={1} mutedDecimals />}
+            value={<CountUp value={data.stuck.count} />}
             foot={
               data.stuck.count
                 ? `${t("head.oldest")} ${data.stuck.oldestDays} ${t("head.days")}`
@@ -88,9 +97,9 @@ export default function HeadHome({
         </Reveal>
         <Reveal delay={240}>
           <Attention
-            href="/tasks"
+            href="/tasks?filter=unassigned"
             label={t("head.unassigned")}
-            value={<CountUp value={data.unassigned} decimals={1} mutedDecimals />}
+            value={<CountUp value={data.unassigned} />}
             foot={t("head.nobodyClaimed")}
           />
         </Reveal>
@@ -192,8 +201,6 @@ function Hero({ data, today, locale }: { data: HeadData; today: string; locale: 
           <div className="flex flex-wrap items-end gap-3">
             <CountUp
               value={data.open}
-              decimals={1}
-              mutedDecimals
               className="text-[72px] font-semibold leading-[0.9] tracking-[-0.05em] text-ink sm:text-[96px]"
             />
             <span
@@ -564,7 +571,7 @@ function Approvals({ data }: { data: HeadData }) {
               </span>
             )}
             <Link
-              href="/tasks"
+              href={`/tasks?task=${a.id}`}
               className="flex min-h-[44px] shrink-0 items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-surface transition active:scale-95"
             >
               {t("head.review")}

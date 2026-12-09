@@ -7,7 +7,7 @@ import type { City, Company, Customer, MachineModel } from "@/lib/types";
 export default async function CustomersPage({
   searchParams,
 }: {
-  searchParams: { q?: string; brand?: string };
+  searchParams: { q?: string; brand?: string; pending?: string; warranty?: string };
 }) {
   const profile = await requireProfile();
   const initialQuery = searchParams.q ?? "";
@@ -63,6 +63,8 @@ export default async function CustomersPage({
       warranties={warranties}
       brandCounts={brandCounts}
       initialQuery={initialQuery}
+      initialPending={searchParams.pending === "1"}
+      openWarranty={searchParams.warranty === "1"}
     />
   );
 }

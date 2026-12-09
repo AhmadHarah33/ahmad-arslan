@@ -13,6 +13,7 @@ import { toastErr } from "@/lib/toast";
 import { approveCustomer, rejectCustomer } from "@/app/(app)/customers/actions";
 import PendingBadge from "@/components/pending-badge";
 import CustomerModal from "./customer-modal";
+import Modal from "@/components/modal";
 import { formatDate } from "@/lib/dates";
 import { compareNames } from "@/lib/sort";
 import type { CustomerWarranty } from "@/lib/warranty";
@@ -50,7 +51,13 @@ export default function CustomersView({
   warranties,
   brandCounts,
   initialQuery = "",
+  initialPending = false,
+  openWarranty = false,
 }: {
+  // /customers?pending=1 (Home card): only customers with changes to review.
+  initialPending?: boolean;
+  // /customers?warranty=1 (Home card): open the ending-warranty list.
+  openWarranty?: boolean;
   profile: Profile;
   initialCustomers: Customer[];
   companies: Company[];
@@ -69,6 +76,8 @@ export default function CustomersView({
   const t = useT();
   const router = useRouter();
   const [query, setQuery] = useState(initialQuery);
+  const [pendingOnly, setPendingOnly] = useState(initialPending);
+  useEffect(() => setPendingOnly(initialPending), [initialPending]);
   const [cityFilter, setCityFilter] = useState<Set<string>>(() => new Set());
   const [sheet, setSheet] = useState(false);
   const [page, setPage] = useState(0);
@@ -84,13 +93,14 @@ export default function CustomersView({
     const q = query.trim().toLowerCase();
     return initialCustomers.filter((c) => {
       if (cityFilter.size > 0 && !cityFilter.has(c.location)) return false;
+      if (pendingOnly && c.is_approved && !(c.customer_machines ?? []).some((m) => !m.is_approved)) return false;
       if (!q) return true;
       return [c.name, c.location, c.machine, c.serial_number, c.contact_person, c.company?.name]
         .join(" ")
         .toLowerCase()
         .includes(q);
     });
-  }, [query, cityFilter, initialCustomers]);
+  }, [query, cityFilter, initialCustomers, pendingOnly]);
 
   // "All brands" is still split by brand: sort by brand name (no brand last),
   // then by customer, and a heading is dropped in wherever the brand changes.
@@ -119,6 +129,10 @@ export default function CustomersView({
 
   // Expiring warranties: customers with a machine whose warranty (factory date
   // or agreement extension) ends within 30 days. Computed on the server.
+  const [expiringOpen, setExpiringOpen] = useState(openWarranty);
+  useEffect(() => {
+    if (openWarranty) setExpiringOpen(true);
+  }, [openWarranty]);
   const expiring = useMemo(() => {
     const byId = new Map(initialCustomers.map((c) => [c.id, c]));
     return expiringWarranties
@@ -262,8 +276,9 @@ export default function CustomersView({
         <StatCard
           value={inWarrantyCount}
           label={t("customers.inWarranty")}
-          sub={expiring.length > 0 ? `${expiring.length} ${t("customers.expiringSoon")}` : ""}
+          sub={expiring.length > 0 ? `${expiring.length} ${t("customers.expiringSoon")} ›` : ""}
           warn={expiring.length > 0}
+          onClick={expiring.length > 0 ? () => setExpiringOpen(true) : undefined}
         />
         <StatCard
           value={cityList.length}
@@ -277,29 +292,28 @@ export default function CustomersView({
         />
       </section>
 
-      {expiring.length > 0 && (
-        <div
-          className="rounded-2xl px-4 py-3"
-          style={{ background: "rgb(var(--tone-warn) / 0.14)" }}
-        >
-          <p className="text-sm font-semibold" style={{ color: "rgb(var(--tone-warn-ink))" }}>
-            {t("customers.warrantyBanner")}
-          </p>
-          <div
-            className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm"
-            style={{ color: "rgb(var(--tone-warn-ink))" }}
-          >
-            {expiring.slice(0, 8).map(({ c, date }) => (
-              <button
-                key={c.id}
-                onClick={() => setModal({ open: true, customer: c })}
-                className="underline-offset-2 hover:underline"
-              >
-                {c.name} · {formatDate(date)}
-              </button>
+      {expiringOpen && (
+        <Modal title={t("customers.warrantyBanner")} onClose={() => setExpiringOpen(false)}>
+          <ul className="overflow-hidden rounded-2xl border border-surface-border">
+            {expiring.map(({ c, date }) => (
+              <li key={c.id} className="border-b border-surface-border last:border-b-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setExpiringOpen(false);
+                    setModal({ open: true, customer: c });
+                  }}
+                  className="flex w-full items-center gap-3 px-3.5 py-2.5 text-left text-sm hover:bg-surface-soft"
+                >
+                  <span className="min-w-0 flex-1 truncate font-medium text-ink">{c.name}</span>
+                  <span className="shrink-0 tabular-nums" style={{ color: "rgb(var(--tone-warn-ink))" }}>
+                    {formatDate(date)}
+                  </span>
+                </button>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </Modal>
       )}
 
       {/* Search + brand filter */}
@@ -357,6 +371,20 @@ export default function CustomersView({
           )}
         </button>
       </div>
+
+      {pendingOnly && (
+        <div className="flex">
+          <button
+            onClick={() => {
+              setPendingOnly(false);
+              if (initialPending) router.replace("/customers");
+            }}
+            className="flex h-[34px] items-center gap-1.5 rounded-full bg-brand-800 pl-3 pr-2 text-xs font-medium text-white"
+          >
+            {t("act.customerEdits")} · {filtered.length} <span aria-hidden="true" className="text-sm text-brand-200">×</span>
+          </button>
+        </div>
+      )}
 
       {/* Active filter chips (phone) */}
       {activeCount > 0 && (
