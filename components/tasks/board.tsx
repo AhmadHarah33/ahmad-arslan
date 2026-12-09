@@ -1212,7 +1212,7 @@ function MobileActionSheet({
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center md:hidden">
-      <div className="animate-overlay absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <div className="animate-overlay absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
       <div
         className="glass glass-strong animate-window relative z-10 w-full rounded-t-3xl p-2"
         style={{ paddingBottom: "calc(0.75rem + env(safe-area-inset-bottom))" }}

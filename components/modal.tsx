@@ -95,12 +95,12 @@ export default function Modal({
 
   return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-0 sm:items-center sm:p-4 ${
+      className={`fixed inset-0 z-50 flex items-end justify-center p-0 sm:items-center sm:p-4 ${
         closing ? "pointer-events-none" : ""
       }`}
     >
       <div
-        className={`absolute inset-0 ${closing ? "animate-overlay-out" : "animate-overlay"}`}
+        className={`absolute inset-0 bg-black/40 ${closing ? "animate-overlay-out" : "animate-overlay"}`}
         onClick={requestClose}
         aria-hidden="true"
       />

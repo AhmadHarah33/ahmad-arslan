@@ -269,7 +269,7 @@ export default function PartModal({
                   <button
                     onClick={() => removePhoto(p)}
                     aria-label="Remove photo"
-                    className="absolute right-1 top-1 rounded-full bg-ink/70 px-1.5 text-xs text-white"
+                    className="absolute right-1 top-1 rounded-full bg-black/70 px-1.5 text-xs text-white"
                   >
                     ✕
                   </button>

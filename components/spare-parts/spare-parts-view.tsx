@@ -85,7 +85,7 @@ function Thumbnail({
         className="h-full w-full object-cover"
       />
       {extra > 0 && (
-        <span className="absolute bottom-0 right-0 rounded-tl bg-ink/70 px-1 text-[10px] font-medium leading-tight text-white">
+        <span className="absolute bottom-0 right-0 rounded-tl bg-black/70 px-1 text-[10px] font-medium leading-tight text-white">
           +{extra}
         </span>
       )}
@@ -875,7 +875,7 @@ function FilterSheet({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end md:hidden">
-      <div className="animate-overlay absolute inset-0 bg-ink/40" onClick={onClose} aria-hidden="true" />
+      <div className="animate-overlay absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
       <section
         role="dialog"
         aria-modal="true"
