@@ -23,6 +23,16 @@ export interface ReportInfo {
   model?: string;
   serial?: string;
   task_title?: string;
+  // Set on the report itself: the customer name as it should be printed
+  // (only when it differs from the customer card) and the person who uses /
+  // is responsible for the machine.
+  customer_on_report?: string;
+  machine_user?: string;
+}
+
+// The customer name printed on a report.
+export function reportCustomer(info: ReportInfo | null | undefined): string {
+  return info?.customer_on_report || info?.customer || "";
 }
 
 export interface ReportPart {

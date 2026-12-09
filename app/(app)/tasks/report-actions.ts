@@ -41,7 +41,24 @@ export type ReportDraftInput = {
   checklist: ChecklistItem[];
   answers: Record<string, AnswerValue>;
   engineer_ids: string[];
+  // Customer name as printed on this report, and who uses the machine.
+  customer_on_report?: string;
+  machine_user?: string;
+  // Also put machine_user on the customer card as its contact person.
+  save_to_card?: boolean;
 };
+
+// The report's own customer name / machine user on top of the card copy.
+function withReportNames(info: ReportInfo, d: ReportDraftInput): ReportInfo {
+  const name = (d.customer_on_report ?? "").trim().slice(0, 200);
+  const user = (d.machine_user ?? "").trim().slice(0, 120);
+  const out: ReportInfo = { ...info };
+  delete out.customer_on_report;
+  delete out.machine_user;
+  if (name && name !== (info.customer ?? "")) out.customer_on_report = name;
+  if (user) out.machine_user = user;
+  return out;
+}
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -105,8 +122,8 @@ function cleanDraft(id: string, d: ReportDraftInput, template: TemplateSnapshot)
 }
 
 async function reportTemplate(supabase: Supa, id: string) {
-  const { data } = await supabase.from("service_reports").select("task_id, template").eq("id", id).single();
-  return data as { task_id: string; template: TemplateSnapshot } | null;
+  const { data } = await supabase.from("service_reports").select("task_id, template, info").eq("id", id).single();
+  return data as { task_id: string; template: TemplateSnapshot; info: ReportInfo | null } | null;
 }
 
 function isSignature(v: string) {
@@ -281,7 +298,7 @@ export async function saveReport(id: string, draft: ReportDraftInput, opts?: { q
   const engineers = await resolveEngineers(supabase, draft.engineer_ids);
   const { data, error } = await supabase
     .from("service_reports")
-    .update({ ...cleanDraft(id, draft, row.template), engineers })
+    .update({ ...cleanDraft(id, draft, row.template), engineers, info: withReportNames(row.info ?? {}, draft) })
     .eq("id", id)
     .select(REPORT_COLUMNS)
     .single();
@@ -317,7 +334,21 @@ export async function engineerSign(id: string, draft: ReportDraftInput, signatur
   if (engineers.length === 0) return { error: "Add at least one engineer to the report." };
   const missing = engineers.filter((e) => !isSignature(signatures?.[e.id] ?? ""));
   if (missing.length) return { error: `Missing signature: ${missing.map((e) => e.name).join(", ")}` };
-  const [info, parts] = await Promise.all([snapshotInfo(supabase, row.task_id), snapshotParts(supabase, row.task_id)]);
+  // The engineer changed who uses the machine and asked to keep it: put it on
+  // the customer card (an engineer's edit goes to the head for approval, as
+  // any customer edit does). A refusal here never blocks the signing.
+  const user = (draft.machine_user ?? "").trim();
+  if (draft.save_to_card && user) {
+    const { data: task } = await supabase.from("tasks").select("customer_id").eq("id", row.task_id).single();
+    const customerId = (task as { customer_id: string | null } | null)?.customer_id;
+    if (customerId) {
+      const { data: card } = await supabase.from("customers").select("contact_person").eq("id", customerId).single();
+      if ((card as { contact_person: string | null } | null)?.contact_person !== user)
+        await supabase.from("customers").update({ contact_person: user }).eq("id", customerId);
+    }
+  }
+  const [snap, parts] = await Promise.all([snapshotInfo(supabase, row.task_id), snapshotParts(supabase, row.task_id)]);
+  const info = withReportNames(snap, draft);
   const { data, error } = await supabase
     .from("service_reports")
     .update({

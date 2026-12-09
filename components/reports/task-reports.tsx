@@ -30,6 +30,7 @@ import {
   type ReportResult,
   type ReportTemplate,
   type ServiceReport,
+  reportCustomer,
 } from "@/lib/reports";
 import {
   createReport,
@@ -323,6 +324,9 @@ function ReportEditor({
     checklist: (report.checklist ?? []).filter((c) => c?.label).map((c) => ({ label: c.label, done: !!c.done })),
     answers: { ...(report.answers ?? {}) },
     engineer_ids: reportEngineers(report).map((e) => e.id).filter(Boolean),
+    customer_on_report: reportCustomer(report.info),
+    machine_user: report.info?.machine_user ?? report.info?.contact_person ?? "",
+    save_to_card: true,
   }));
   // Names for the engineers on the draft (people list first, then the report's own copy).
   const nameOf = (id: string) =>
@@ -440,7 +444,7 @@ function ReportEditor({
   const engineerPads = useRef<Record<string, SignaturePadHandle | null>>({});
   const customerPad = useRef<SignaturePadHandle>(null);
   const [cust, setCust] = useState({
-    name: report.customer_name || report.info?.contact_person || "",
+    name: report.info?.machine_user || report.customer_name || report.info?.contact_person || "",
     title: report.customer_title || "",
     comment: "",
     refuse: false,
@@ -600,7 +604,7 @@ function ReportEditor({
   }
 
   const message = link
-    ? `Merhaba,${report.info?.customer ? ` ${report.info.customer} için` : ""} ${formatDate(
+    ? `Merhaba,${reportCustomer(report.info) ? ` ${reportCustomer(report.info)} için` : ""} ${formatDate(
         report.visit_date
       )} tarihli servis raporumuz (${report.number}) hazır. Lütfen inceleyip imzalayın: ${link}\n\nMars Med Dent Teknik Servis`
     : "";
@@ -932,11 +936,53 @@ function ReportForm({
   return (
     <>
       <div className="rounded-2xl bg-surface-soft p-3 text-xs text-ink-muted">
-        <p className="text-sm font-semibold text-ink">{info.customer || t("task.noCustomer")}</p>
         <p>
           {[machine, info.serial && `SN ${info.serial}`, info.city].filter(Boolean).join(" · ") || "—"}
         </p>
         <p className="mt-1 text-ink-faint">{t("report.infoHint")}</p>
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2">
+        <div>
+          <label className="label">{t("report.customerOnReport")}</label>
+          <input
+            className="input"
+            value={draft.customer_on_report ?? ""}
+            placeholder={info.customer || t("task.noCustomer")}
+            maxLength={200}
+            onChange={(e) => set("customer_on_report", e.target.value)}
+          />
+          {info.customer && (draft.customer_on_report ?? "").trim() && draft.customer_on_report!.trim() !== info.customer && (
+            <p className="mt-1 text-xs text-ink-faint">
+              {t("report.customerOnlyHere")}{" "}
+              <button type="button" className="font-semibold text-brand-600" onClick={() => set("customer_on_report", info.customer!)}>
+                {t("report.useCardName")}
+              </button>
+            </p>
+          )}
+        </div>
+        <div>
+          <label className="label">{t("report.machineUser")}</label>
+          <input
+            className="input"
+            value={draft.machine_user ?? ""}
+            placeholder={t("report.machineUserHint")}
+            maxLength={120}
+            autoComplete="off"
+            onChange={(e) => set("machine_user", e.target.value)}
+          />
+          {(draft.machine_user ?? "").trim() && draft.machine_user!.trim() !== (info.contact_person ?? "") && (
+            <label className="mt-1.5 flex items-start gap-2 text-xs text-ink-muted">
+              <input
+                type="checkbox"
+                className="mt-0.5"
+                checked={draft.save_to_card !== false}
+                onChange={(e) => set("save_to_card", e.target.checked)}
+              />
+              <span>{t("report.saveUserToCard")}</span>
+            </label>
+          )}
+        </div>
       </div>
 
       <EngineerPicker ids={draft.engineer_ids} people={people} nameOf={nameOf} onChange={(ids) => set("engineer_ids", ids)} />

@@ -6,6 +6,7 @@ import {
   visitSpan,
   type ServiceReport,
   type TemplateField,
+  reportCustomer,
 } from "@/lib/reports";
 import { formatDate } from "@/lib/dates";
 
@@ -128,8 +129,11 @@ export default function ReportDocument({
       <div className="mb-5 grid grid-cols-1 gap-x-8 text-sm sm:grid-cols-2">
         <table className="w-full">
           <tbody>
-            <Row label="Müşteri" value={info.customer} />
-            <Row label="Yetkili" value={info.contact_person} />
+            <Row label="Müşteri" value={reportCustomer(info)} />
+            {info.contact_person && info.contact_person !== info.machine_user && (
+              <Row label="Yetkili" value={info.contact_person} />
+            )}
+            <Row label="Cihaz sorumlusu" value={info.machine_user} />
             <Row label="Şehir" value={info.city} />
           </tbody>
         </table>
