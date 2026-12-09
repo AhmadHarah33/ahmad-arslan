@@ -79,24 +79,27 @@ export default function EngineerHome({
         </div>
       </Reveal>
 
-      {/* What needs me now: each card opens exactly that job or report. */}
-      <Reveal delay={40}>
-        <ActionCards items={actions} />
-      </Reveal>
-
-      <Reveal delay={70}>
-        <QuickActions reportJobs={reportJobs} />
-      </Reveal>
-
-      {/* Top: the number that matters (2/3) beside the shared drives (1/3). On a
-          phone the drives drop to the bottom of the page. */}
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-3">
-        <Reveal delay={80} className="lg:col-span-2">
-          <Today data={data} today={today} locale={locale} />
+      {/* Phone: what needs me, shortcuts, then the numbers. Desktop: the big
+          numbers widget first, then what needs me, then the shortcuts. */}
+      <div className="flex flex-col gap-3 sm:gap-4">
+        <Reveal delay={40} className="order-1 lg:order-2">
+          <ActionCards items={actions} />
         </Reveal>
-        <Reveal delay={150} className="hidden lg:flex lg:flex-col [&>*]:flex-1">
-          <DataCard links={links} canEdit={canEditLinks} />
+
+        <Reveal delay={70} className="order-2 lg:order-3">
+          <QuickActions reportJobs={reportJobs} />
         </Reveal>
+
+        {/* The number that matters (2/3) beside the shared drives (1/3). On a
+            phone the drives drop to the bottom of the page. */}
+        <div className="order-3 grid grid-cols-1 gap-3 sm:gap-4 lg:order-1 lg:grid-cols-3">
+          <Reveal delay={80} className="lg:col-span-2">
+            <Today data={data} today={today} locale={locale} />
+          </Reveal>
+          <Reveal delay={150} className="hidden lg:flex lg:flex-col [&>*]:flex-1">
+            <DataCard links={links} canEdit={canEditLinks} />
+          </Reveal>
+        </div>
       </div>
 
       {/* Bottom: my tasks (2/3) and my next visits (1/3), level at the bottom. */}
@@ -280,12 +283,17 @@ function Today({ data, today, locale }: { data: EngineerData; today: string; loc
 
 function TaskRow({ task }: { task: EngineerTask }) {
   const t = useT();
+  const router = useRouter();
   const [pending, start] = useTransition();
   const [outcome, setOutcome] = useState<"done" | "approval" | null>(null);
   const [error, setError] = useState(false);
 
+  // No issued report yet: Done leads into the finish-job flow (report, sign,
+  // close) instead of closing the job blind.
   const finish = () =>
-    start(async () => {
+    !task.reported
+      ? router.push(`/tasks?task=${task.id}&report=finish`)
+      : start(async () => {
       setError(false);
       const r = await moveTask(task.id, "done", task.position);
       if ("error" in r && r.error) return setError(true);

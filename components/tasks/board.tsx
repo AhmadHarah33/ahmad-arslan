@@ -164,7 +164,7 @@ export default function TasksBoard({
     }
     try {
       const f = localStorage.getItem(SAVED_FILTER) as TaskFilter | null;
-      if (f && ["all", "mine", "high", "stuck"].includes(f)) setFilterState(f);
+      if (f && ["all", "mine"].includes(f)) setFilterState(f);
       const v = localStorage.getItem(SAVED_VIEW);
       if (v === "board" || v === "list") setViewState(v);
     } catch {}
@@ -172,7 +172,7 @@ export default function TasksBoard({
   const setFilter = (f: TaskFilter) => {
     setFilterState(f);
     try {
-      if (["all", "mine", "high", "stuck"].includes(f)) localStorage.setItem(SAVED_FILTER, f);
+      if (["all", "mine"].includes(f)) localStorage.setItem(SAVED_FILTER, f);
     } catch {}
   };
   const setView = (v: "board" | "list") => {
@@ -449,7 +449,6 @@ export default function TasksBoard({
   const mineOpen = mineTasks.filter((tk) => tk.status !== "done").length;
   const mineHigh = mineTasks.filter((tk) => tk.status !== "done" && tk.priority === "high").length;
   const stuckSub = counts.stuck > 0 ? tasks.find((tk) => tk.status === "stuck")?.title ?? "" : "";
-  const highCount = tasks.filter((tk) => tk.priority === "high").length;
 
   const openByPerson = useMemo(() => {
     const m = new Map<string, number>();
@@ -467,12 +466,12 @@ export default function TasksBoard({
   const filterChips: { id: TaskFilter; label: string }[] = [
     { id: "all", label: t("tasks.filterAll") },
     { id: "mine", label: t("tasks.filterMine") },
-    { id: "high", label: t("tasks.filterHigh") },
-    { id: "stuck", label: t("status.stuck") },
   ];
   // A filter that came from a Home card and has no chip of its own.
   const linkLabel: Partial<Record<TaskFilter, string>> = {
     open: t("tasks.openTasks"),
+    high: t("tasks.filterHigh"),
+    stuck: t("status.stuck"),
     approval: t("status.pending_approval"),
     unassigned: t("act.unassigned"),
     nodue: t("act.noDue"),
@@ -581,25 +580,14 @@ export default function TasksBoard({
           </button>
         )}
         {filterChips.map((f) => {
-          const n =
-            f.id === "all"
-              ? total
-              : f.id === "mine"
-                ? mineTasks.length
-                : f.id === "stuck"
-                  ? counts.stuck
-                  : highCount;
-          // Stuck has its own card on desktop; the chip is for phones.
-          if (f.id === "stuck" && n === 0) return null;
+          const n = f.id === "all" ? total : mineTasks.length;
           return (
             <button
               key={f.id}
               role="tab"
               aria-selected={filter === f.id}
               onClick={() => setFilter(f.id)}
-              className={`seg-btn whitespace-nowrap ${filter === f.id ? "seg-btn-on" : ""} ${
-                f.id === "stuck" ? "md:hidden" : ""
-              }`}
+              className={`seg-btn whitespace-nowrap ${filter === f.id ? "seg-btn-on" : ""}`}
             >
               {f.label}
               <span className="text-xs font-normal text-ink-faint">{n}</span>

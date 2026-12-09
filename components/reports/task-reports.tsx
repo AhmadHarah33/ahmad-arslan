@@ -54,12 +54,18 @@ export default function TaskReports({
   editable,
   companyName,
   autoOpen,
+  onReports,
+  onEditorClose,
 }: {
   taskId: string;
   editable: boolean;
   companyName?: string;
-  // "new" starts a report straight away; a report id opens that report.
+  // "new" starts a report straight away; a report id opens that report. A
+  // ":<n>" suffix makes a repeat request (same report again) count as new.
   autoOpen?: string;
+  // The finish-job flow watches the list and hears when a report is closed.
+  onReports?: (reports: ServiceReport[]) => void;
+  onEditorClose?: (reports: ServiceReport[]) => void;
 }) {
   const t = useT();
   const [reports, setReports] = useState<ServiceReport[] | null>(null);
@@ -134,14 +140,21 @@ export default function TaskReports({
   useEffect(() => {
     if (!autoOpen || reports === null || autoDone.current === autoOpen) return;
     autoDone.current = autoOpen;
+    const want = autoOpen.split(":")[0];
+    if (want !== "new" && !reports.some((r) => r.id === want)) return;
     sectionRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
-    if (autoOpen === "new") {
+    if (want === "new") {
       if (editable) openChooser();
-    } else if (reports.some((r) => r.id === autoOpen)) {
-      setOpenId(autoOpen);
+    } else {
+      setOpenId(want);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [autoOpen, reports]);
+
+  useEffect(() => {
+    if (reports) onReports?.(reports);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [reports]);
 
   const open = reports?.find((r) => r.id === openId) ?? null;
 
@@ -246,7 +259,10 @@ export default function TaskReports({
             setReports((l) => (l ?? []).filter((x) => x.id !== id));
             setOpenId(null);
           }}
-          onClose={() => setOpenId(null)}
+          onClose={() => {
+            setOpenId(null);
+            onEditorClose?.(reports ?? []);
+          }}
         />
       )}
     </div>

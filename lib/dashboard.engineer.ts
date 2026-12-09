@@ -12,6 +12,9 @@ export interface EngineerTask {
   position: number;
   due: string | null;
   parts: number;
+  // Whether a service report has been issued for it (Done can then close it
+  // straight away; otherwise Done leads into the report first).
+  reported?: boolean;
 }
 
 export interface EngineerData {

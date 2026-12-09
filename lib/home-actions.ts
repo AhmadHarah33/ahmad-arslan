@@ -31,8 +31,6 @@ export interface ActionItem {
   n?: number;
   title: string;
   sub?: string;
-  // A word on the right instead of a count ("Continue").
-  cta?: string;
   href: string;
 }
 
@@ -79,7 +77,6 @@ export function engineerActions(args: {
       tone: "progress",
       title: task.title,
       sub: [t(statusKey("in_progress")), jobSub(task, customerName)].filter(Boolean).join(" · "),
-      cta: t("act.continue"),
       href: taskHref(task.id),
     });
   }

@@ -69,14 +69,17 @@ export default function HeadHome({
         </div>
       </Reveal>
 
-      {/* What is waiting on me: each card opens exactly that list or item. */}
-      <Reveal delay={40}>
-        <ActionCards items={actions} />
-      </Reveal>
+      {/* What is waiting on me (each row opens exactly that list or item), then
+          the big chart; on desktop the chart comes first. */}
+      <div className="flex flex-col gap-4">
+        <Reveal delay={40} className="order-1 lg:order-2">
+          <ActionCards items={actions} />
+        </Reveal>
 
-      <Reveal delay={80}>
-        <Hero data={data} today={today} locale={locale} />
-      </Reveal>
+        <Reveal delay={80} className="order-2 lg:order-1">
+          <Hero data={data} today={today} locale={locale} />
+        </Reveal>
+      </div>
 
       <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
         <Reveal delay={120}>

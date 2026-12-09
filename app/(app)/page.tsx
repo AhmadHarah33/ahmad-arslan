@@ -226,6 +226,16 @@ export default async function DashboardPage() {
         };
       });
     const engData = buildEngineerData({ profileId: profile.id, tasks: allTasks, today, partsByTask, myVisits });
+    // Which of my listed jobs already have an issued report.
+    if (engData.tasks.length) {
+      const { data: issuedRows } = await supabase
+        .from("service_reports")
+        .select("task_id")
+        .in("task_id", engData.tasks.map((x) => x.id))
+        .in("status", ["awaiting_customer", "signed", "refused"]);
+      const reported = new Set((issuedRows ?? []).map((r) => r.task_id as string));
+      engData.tasks = engData.tasks.map((x) => ({ ...x, reported: reported.has(x.id) }));
+    }
     const custIds = Array.from(
       new Set(allTasks.filter((task) => task.status !== "done" && isMine(task)).map((task) => task.customer_id).filter(Boolean))
     ) as string[];

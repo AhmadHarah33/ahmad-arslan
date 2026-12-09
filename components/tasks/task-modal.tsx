@@ -2,6 +2,7 @@
 
 import { useMemo, useRef, useState } from "react";
 import { CURRENCY_SYMBOLS, STATUS_VAR, TASK_CURRENCIES, TASK_PRIORITIES, TASK_STATUSES } from "@/lib/types";
+import type { ServiceReport } from "@/lib/reports";
 import type {
   City,
   Company,
@@ -1042,6 +1043,34 @@ function TaskView({
     if (r.task) onChanged(r.task as Task);
   }
 
+  // ---- Finish-job flow -------------------------------------------------------
+  // Done on a job with no issued report leads into the report (write it, sign
+  // it, customer signs or gets a link) and then offers to close the job. A job
+  // whose report is already issued closes straight away.
+  const [reports, setReports] = useState<ServiceReport[] | null>(null);
+  const [sheet, setSheet] = useState<"ask" | "ready" | null>(openReport === "finish" ? "ask" : null);
+  const [finishing, setFinishing] = useState(false);
+  const [reportCmd, setReportCmd] = useState<string | undefined>(openReport === "finish" ? undefined : openReport);
+  const issued = (list: ServiceReport[] | null) =>
+    (list ?? []).filter((r) => r.status === "awaiting_customer" || r.status === "signed" || r.status === "refused");
+  const draftReport = (reports ?? []).find((r) => r.status === "draft") ?? null;
+
+  function markDone() {
+    if (issued(reports).length > 0) return setStatusTo("done");
+    setSheet("ask");
+  }
+  function startReport() {
+    setSheet(null);
+    setFinishing(true);
+    setReportCmd(`${draftReport ? draftReport.id : "new"}:${Date.now()}`);
+  }
+  function closeWithoutReport() {
+    if (!confirm(t("finish.withoutConfirm"))) return;
+    setSheet(null);
+    setStatusTo("done");
+  }
+  const lastIssued = issued(reports).slice(-1)[0] ?? null;
+
   const primary =
     task.status === "todo"
       ? { label: t("taskView.start"), to: "in_progress" as TaskStatus }
@@ -1078,7 +1107,7 @@ function TaskView({
               type="button"
               disabled={busy}
               className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90 disabled:opacity-50"
-              onClick={() => setStatusTo(primary.to)}
+              onClick={() => (primary.to === "done" ? markDone() : setStatusTo(primary.to))}
             >
               {busy ? t("common.saving") : primary.label}
             </button>
@@ -1175,7 +1204,16 @@ function TaskView({
 
         {/* Reports: writing one is the main job on site */}
         <section className="rounded-[20px] bg-surface p-4">
-          <TaskReports taskId={task.id} editable={editable} autoOpen={openReport} />
+          <TaskReports
+            taskId={task.id}
+            editable={editable}
+            autoOpen={reportCmd}
+            onReports={setReports}
+            onEditorClose={(list) => {
+              // Back from the report with it issued: offer to close the job.
+              if (finishing && issued(list).length > 0 && task.status !== "done") setSheet("ready");
+            }}
+          />
         </section>
 
         {/* Parts used (read-only here; change them in Edit) */}
@@ -1189,6 +1227,72 @@ function TaskView({
 
         {!editable && <p className="text-center text-xs text-ink-faint">{t("task.onlyOwn")}</p>}
       </div>
+
+      {sheet === "ask" && (
+        <Modal title={t("finish.title")} onClose={() => setSheet(null)}>
+          <div className="flex flex-col gap-4 p-1">
+            <p className="text-sm text-ink-muted">{t("finish.why")}</p>
+            <ol className="flex flex-col gap-2">
+              {(["finish.step1", "finish.step2", "finish.step3"] as const).map((k, i) => (
+                <li key={k} className="flex items-center gap-3 rounded-2xl bg-surface-soft px-3 py-2.5">
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
+                    {i + 1}
+                  </span>
+                  <span className="text-sm font-medium text-ink">{t(k)}</span>
+                </li>
+              ))}
+            </ol>
+            <button
+              type="button"
+              disabled={reports === null}
+              onClick={startReport}
+              className="h-12 rounded-[14px] bg-brand-600 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+            >
+              {draftReport ? t("finish.continueDraft") : t("finish.write")}
+            </button>
+            <button
+              type="button"
+              onClick={closeWithoutReport}
+              disabled={busy}
+              className="min-h-[44px] text-sm font-medium text-ink-muted underline-offset-2 hover:underline"
+            >
+              {t("finish.withoutReport")}
+            </button>
+          </div>
+        </Modal>
+      )}
+
+      {sheet === "ready" && (
+        <Modal title={t("finish.readyTitle")} onClose={() => setSheet(null)}>
+          <div className="flex flex-col gap-4 p-1">
+            <p className="text-sm text-ink">
+              {lastIssued?.number ? `${lastIssued.number} · ` : ""}
+              {t("finish.readyText")}
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setSheet(null)}
+                className="h-12 flex-1 rounded-[14px] bg-surface-soft text-sm font-semibold text-ink"
+              >
+                {t("finish.notYet")}
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => {
+                  setSheet(null);
+                  setFinishing(false);
+                  setStatusTo("done");
+                }}
+                className="h-12 flex-[1.4] rounded-[14px] bg-ink text-sm font-semibold text-surface disabled:opacity-50"
+              >
+                {t("taskView.markDone")}
+              </button>
+            </div>
+          </div>
+        </Modal>
+      )}
     </Modal>
   );
 }
