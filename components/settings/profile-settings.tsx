@@ -20,6 +20,7 @@ import {
   saveTheme,
 } from "@/app/(app)/settings/actions";
 import { Avatar } from "@/components/avatar";
+import PushCard from "@/components/push/push-card";
 import { Reveal } from "@/components/dashboard/motion";
 import { CARD } from "@/components/dashboard/head-home";
 import { toast, toastErr } from "@/lib/toast";
@@ -297,6 +298,9 @@ export default function ProfileSettings({
         </section>
       </Reveal>
 
+      <Reveal delay={150}>
+        <PushCard />
+      </Reveal>
       <Reveal delay={180}>
         <EmailCard email={email} />
       </Reveal>

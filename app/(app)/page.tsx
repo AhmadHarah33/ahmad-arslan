@@ -13,6 +13,7 @@ import DashboardHome, { type HomeData } from "@/components/dashboard/home";
 import HeadHome from "@/components/dashboard/head-home";
 import OrganizerHome from "@/components/dashboard/organizer-home";
 import EngineerHome from "@/components/dashboard/engineer-home";
+import PushPrompt from "@/components/push/push-prompt";
 import { buildEngineerData } from "@/lib/dashboard.engineer";
 import { buildHeadData } from "@/lib/dashboard.head";
 import { DEFAULT_LINKS, type SharedLink } from "@/lib/shared-links";
@@ -257,18 +258,21 @@ export default async function DashboardPage() {
       .sort((a, b) => STATUS_ORDER[a.status] - STATUS_ORDER[b.status])
       .map((task) => ({ id: task.id, title: task.title, sub: task.customer_id ? custName.get(task.customer_id) ?? "" : "" }));
     return (
-      <EngineerHome
-        actions={actions}
-        reportJobs={reportJobs}
-        links={links}
-        canEditLinks={canEditLinks}
-        greeting={{
-          hello: t(greetingKey()),
-          name: profile.first_name || profile.full_name || "there",
-        }}
-        today={today}
-        data={engData}
-      />
+      <div className="space-y-3 sm:space-y-4">
+        <PushPrompt />
+        <EngineerHome
+          actions={actions}
+          reportJobs={reportJobs}
+          links={links}
+          canEditLinks={canEditLinks}
+          greeting={{
+            hello: t(greetingKey()),
+            name: profile.first_name || profile.full_name || "there",
+          }}
+          today={today}
+          data={engData}
+        />
+      </div>
     );
   }
 
@@ -299,26 +303,29 @@ export default async function DashboardPage() {
       chase: payments,
     });
     return (
-      <OrganizerHome
-        actions={managerActions({
-          t,
-          role: "organizer",
-          today,
-          tasks: allTasks,
-          overtimePending,
-          customerEdits,
-          warrantyEnding: stats.warrantyEnding.count,
-          oldReports: openReports,
-        })}
-        links={links}
-        canEditLinks={canEditLinks}
-        greeting={{
-          hello: t(greetingKey()),
-          name: profile.first_name || profile.full_name || "there",
-        }}
-        today={today}
-        data={organizer}
-      />
+      <div className="space-y-3 sm:space-y-4">
+        <PushPrompt />
+        <OrganizerHome
+          actions={managerActions({
+            t,
+            role: "organizer",
+            today,
+            tasks: allTasks,
+            overtimePending,
+            customerEdits,
+            warrantyEnding: stats.warrantyEnding.count,
+            oldReports: openReports,
+          })}
+          links={links}
+          canEditLinks={canEditLinks}
+          greeting={{
+            hello: t(greetingKey()),
+            name: profile.first_name || profile.full_name || "there",
+          }}
+          today={today}
+          data={organizer}
+        />
+      </div>
     );
   }
 
@@ -342,26 +349,29 @@ export default async function DashboardPage() {
       },
     });
     return (
-      <HeadHome
-        actions={managerActions({
-          t,
-          role: "head",
-          today,
-          tasks: allTasks,
-          overtimePending,
-          customerEdits,
-          warrantyEnding: stats.warrantyEnding.count,
-          oldReports: openReports,
-        })}
-        links={links}
-        canEditLinks={canEditLinks}
-        greeting={{
-          hello: t(greetingKey()),
-          name: profile.first_name || profile.full_name || "there",
-        }}
-        today={today}
-        data={head}
-      />
+      <div className="space-y-3 sm:space-y-4">
+        <PushPrompt />
+        <HeadHome
+          actions={managerActions({
+            t,
+            role: "head",
+            today,
+            tasks: allTasks,
+            overtimePending,
+            customerEdits,
+            warrantyEnding: stats.warrantyEnding.count,
+            oldReports: openReports,
+          })}
+          links={links}
+          canEditLinks={canEditLinks}
+          greeting={{
+            hello: t(greetingKey()),
+            name: profile.first_name || profile.full_name || "there",
+          }}
+          today={today}
+          data={head}
+        />
+      </div>
     );
   }
 

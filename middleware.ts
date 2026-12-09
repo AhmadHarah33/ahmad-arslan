@@ -59,6 +59,7 @@ export const config = {
   // Run on everything except static assets and the PWA service worker files.
   matcher: [
     // sign/ is the public page customers open from a signature link (no login).
-    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|workbox-.*|icons/.*|brand/.*|bg/.*|sign/.*|.*\\.png$).*)",
+    // api/push/flush is called by the database; it checks its own secret.
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|sw.js|workbox-.*|icons/.*|brand/.*|bg/.*|sign/.*|api/push/flush|.*\\.png$).*)",
   ],
 };

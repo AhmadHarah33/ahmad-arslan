@@ -1,5 +1,7 @@
 "use client";
 
+import { notificationHeading, notificationTone, notificationUrl } from "@/lib/notification-text";
+import { setIconBadge } from "@/lib/push-client";
 import { useCallback, useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
@@ -56,6 +58,10 @@ export default function NotificationsBell({
   }, [load]);
 
   const unread = items.filter((n) => !n.read_at).length;
+  // Keep the number on the app icon in step with the bell.
+  useEffect(() => {
+    setIconBadge(unread);
+  }, [unread]);
 
   async function markRead(ids: string[]) {
     if (ids.length === 0) return;
@@ -67,8 +73,8 @@ export default function NotificationsBell({
   function openItem(n: Notification) {
     markRead([n.id]);
     setOpen(false);
-    if (n.kind.startsWith("overtime_")) router.push("/overtime");
-    else if (n.task_id) router.push(`/tasks?task=${n.task_id}`);
+    const url = notificationUrl(n);
+    if (url !== "/") router.push(url);
   }
 
   const badge =
@@ -129,32 +135,10 @@ export default function NotificationsBell({
               >
                 <span
                   className="mt-1.5 h-2 w-2 shrink-0 rounded-full"
-                  style={{
-                    background: n.read_at
-                      ? "transparent"
-                      : n.kind === "report_refused" || n.kind === "overtime_rejected"
-                      ? "rgb(var(--tone-stuck))"
-                      : n.kind === "overtime_new" || n.kind === "report_reopened"
-                      ? "rgb(var(--tone-warn))"
-                      : "rgb(var(--tone-done))",
-                  }}
+                  style={{ background: n.read_at ? "transparent" : `rgb(var(--tone-${notificationTone(n.kind)}))` }}
                 />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-[13px] font-semibold text-ink">
-                    {n.kind === "report_signed"
-                      ? `${n.title} · ${t("notif.reportSigned")}`
-                      : n.kind === "report_refused"
-                      ? `${n.title} · ${t("notif.reportRefused")}`
-                      : n.kind === "report_reopened"
-                      ? `${n.title} · ${t("notif.reportReopened")}`
-                      : n.kind === "overtime_new"
-                      ? `${n.title} · ${t("notif.overtimeNew")}`
-                      : n.kind === "overtime_approved"
-                      ? `${t("notif.overtimeApproved")} · ${n.title}`
-                      : n.kind === "overtime_rejected"
-                      ? `${t("notif.overtimeRejected")} · ${n.title}`
-                      : n.title}
-                  </span>
+                  <span className="block text-[13px] font-semibold text-ink">{notificationHeading(n, t)}</span>
                   <span className="block text-xs text-ink-muted">{n.body}</span>
                   <span className="block text-[11px] text-ink-faint" suppressHydrationWarning>
                     {stamp(n.created_at)}
