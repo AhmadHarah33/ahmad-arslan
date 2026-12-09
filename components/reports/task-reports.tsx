@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Modal from "@/components/modal";
 import DateInput from "@/components/date-input";
 import DownloadPdfButton from "@/components/tasks/download-pdf-button";
@@ -328,6 +328,112 @@ function ReportEditor({
   const nameOf = (id: string) =>
     people.find((p) => p.id === id)?.name ?? reportEngineers(report).find((e) => e.id === id)?.name ?? "?";
   const [cancelReason, setCancelReason] = useState("");
+
+  // ---- Auto-save -----------------------------------------------------------
+  // While writing a draft: a copy goes to this phone on every change (no
+  // signal at the customer is fine), and to the server 2 s after typing
+  // stops, when the app is hidden, and on close.
+  const editingDraft = editable && report.status === "draft";
+  const localKey = `report.draft.${report.id}`;
+  const savedJson = useRef<string>("");
+  if (!savedJson.current) savedJson.current = JSON.stringify(draft);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const onChangeRef = useRef(onChange);
+  onChangeRef.current = onChange;
+  const inFlight = useRef(false);
+  const alive = useRef(true);
+  const [auto, setAuto] = useState<{ state: "idle" | "saving" | "saved" | "offline"; at?: Date }>({ state: "idle" });
+
+  const forgetLocal = () => {
+    try {
+      localStorage.removeItem(localKey);
+    } catch {
+      /* ignore */
+    }
+  };
+
+  const autoSave = useCallback(async (): Promise<void> => {
+    const json = JSON.stringify(draftRef.current);
+    if (json === savedJson.current || inFlight.current) return;
+    inFlight.current = true;
+    setAuto((a) => ({ ...a, state: "saving" }));
+    let ok = false;
+    try {
+      const res: any = await saveReport(report.id, JSON.parse(json), { quiet: true });
+      if (res && !res.error) {
+        ok = true;
+        savedJson.current = json;
+        onChangeRef.current(res.report);
+        if (JSON.stringify(draftRef.current) === json) {
+          try {
+            localStorage.removeItem(localKey);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+    } catch {
+      /* offline */
+    } finally {
+      inFlight.current = false;
+    }
+    if (!alive.current) return;
+    setAuto(ok ? { state: "saved", at: new Date() } : { state: "offline" });
+    // Typed more while saving, or no connection: try again shortly.
+    if (JSON.stringify(draftRef.current) !== savedJson.current) setTimeout(() => alive.current && autoSave(), ok ? 2000 : 15000);
+  }, [report.id, localKey]);
+
+  // A copy left on this phone from last time (closed without signal, app
+  // killed): bring it back if it is newer than what the server has.
+  useEffect(() => {
+    if (!editingDraft) return;
+    try {
+      const raw = localStorage.getItem(localKey);
+      if (!raw) return;
+      const saved = JSON.parse(raw) as { at: string; draft: ReportDraftInput };
+      if (new Date(saved.at) > new Date(report.updated_at) && JSON.stringify(saved.draft) !== savedJson.current) {
+        setDraft(saved.draft);
+        toast(t("report.restored"), "success");
+      } else localStorage.removeItem(localKey);
+    } catch {
+      /* ignore */
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    if (!editingDraft) return;
+    const json = JSON.stringify(draft);
+    if (json === savedJson.current) return;
+    try {
+      localStorage.setItem(localKey, JSON.stringify({ at: new Date().toISOString(), draft }));
+    } catch {
+      /* ignore */
+    }
+    const timer = setTimeout(autoSave, 2000);
+    return () => clearTimeout(timer);
+  }, [draft, editingDraft, localKey, autoSave]);
+
+  useEffect(() => {
+    alive.current = true;
+    const flush = () => {
+      if (document.visibilityState === "hidden") autoSave();
+    };
+    const online = () => autoSave();
+    document.addEventListener("visibilitychange", flush);
+    window.addEventListener("online", online);
+    return () => {
+      alive.current = false;
+      document.removeEventListener("visibilitychange", flush);
+      window.removeEventListener("online", online);
+    };
+  }, [autoSave]);
+
+  async function close() {
+    if (editingDraft && JSON.stringify(draftRef.current) !== savedJson.current) await autoSave();
+    onClose();
+  }
   const set = <K extends keyof ReportDraftInput>(k: K, v: ReportDraftInput[K]) =>
     setDraft((d) => ({ ...d, [k]: v }));
 
@@ -375,6 +481,9 @@ function ReportEditor({
     run(
       () => saveReport(report.id, draft),
       (res: any) => {
+        savedJson.current = JSON.stringify(draft);
+        forgetLocal();
+        setAuto({ state: "saved", at: new Date() });
         onChange(res.report);
         toast(t("report.saved"), "success");
       }
@@ -406,6 +515,8 @@ function ReportEditor({
     run(
       () => engineerSign(report.id, draft, sigs),
       (res: any) => {
+        savedJson.current = JSON.stringify(draft);
+        forgetLocal();
         onChange(res.report);
         setStep("view");
         toast(`${res.report.number} — ${t("report.issued")}`, "success");
@@ -478,9 +589,13 @@ function ReportEditor({
 
   function remove() {
     if (!confirm(t("report.confirmDelete"))) return;
+    savedJson.current = JSON.stringify(draftRef.current);
     run(
       () => deleteReport(report.id),
-      () => onDeleted(report.id)
+      () => {
+        forgetLocal();
+        onDeleted(report.id);
+      }
     );
   }
 
@@ -520,6 +635,18 @@ function ReportEditor({
           </button>
         )}
         <span className="flex-1" />
+        <span
+          className="order-first basis-full text-center text-xs text-ink-faint empty:hidden sm:order-none sm:basis-auto sm:text-right"
+          aria-live="polite"
+        >
+          {auto.state === "saving"
+            ? t("report.autoSaving")
+            : auto.state === "offline"
+              ? t("report.autoOffline")
+              : auto.state === "saved" && auto.at
+                ? `✓ ${t("report.autoSaved")} ${auto.at.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`
+                : ""}
+        </span>
         <button className={secondary} onClick={saveDraft} disabled={busy}>
           {busy ? t("common.saving") : t("report.saveDraft")}
         </button>
@@ -624,7 +751,7 @@ function ReportEditor({
   const title = `${reportTitle(report.template)}${report.number ? ` ${report.number}` : ""}`;
 
   return (
-    <Modal title={title} onClose={onClose} footer={footer} wide>
+    <Modal title={title} onClose={close} footer={footer} wide>
       <div className="flex flex-col gap-4 p-4 md:p-6">
         {step === "form" && <ReportForm report={report} draft={draft} set={set} people={people} nameOf={nameOf} />}
 

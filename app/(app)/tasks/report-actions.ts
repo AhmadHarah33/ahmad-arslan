@@ -272,7 +272,9 @@ export async function createReport(taskId: string, templateId: string) {
   return { ok: true as const, report: data as unknown as ServiceReport };
 }
 
-export async function saveReport(id: string, draft: ReportDraftInput) {
+// quiet: auto-save while typing; the editor updates its own list, so skip
+// re-rendering the page on every keystroke pause.
+export async function saveReport(id: string, draft: ReportDraftInput, opts?: { quiet?: boolean }) {
   const supabase = createClient();
   const row = await reportTemplate(supabase, id);
   if (!row) return { error: "Report not found." };
@@ -284,7 +286,7 @@ export async function saveReport(id: string, draft: ReportDraftInput) {
     .select(REPORT_COLUMNS)
     .single();
   if (error) return { error: error.message };
-  refresh();
+  if (!opts?.quiet) refresh();
   return { ok: true as const, report: data as unknown as ServiceReport };
 }
 
