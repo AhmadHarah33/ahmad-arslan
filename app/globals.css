@@ -459,6 +459,11 @@ body {
   scroll-snap-align: start;
 }
 
+/* Pop-up backdrop. On the black dark-mode page a 40% black dim is invisible,
+   so dark mode uses a deeper one to set the pop-up apart from the page. */
+.scrim { background-color: rgb(0 0 0 / 0.4); }
+:root[data-mode="dark"] .scrim { background-color: rgb(0 0 0 / 0.72); }
+
 /* --- Motion: window / overlay open animations --------------------------- */
 @keyframes fade-in {
   from { opacity: 0; }

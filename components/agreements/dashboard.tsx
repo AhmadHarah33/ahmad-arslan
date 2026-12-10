@@ -213,10 +213,10 @@ export default function AgreementsDashboard({
 
       {/* Calendar */}
       <section className="card mb-5 rounded-[28px] p-4 md:p-6" aria-label={t("ag.title")}>
-        <div className="mb-3 flex flex-wrap items-center gap-2">
-          <h2 className="mr-auto text-xl font-medium capitalize tracking-tight text-ink">{monthTitle}</h2>
+        <div className="mb-3 flex items-center gap-1.5 sm:gap-2">
+          <h2 className="mr-auto min-w-0 truncate text-lg font-medium capitalize tracking-tight text-ink sm:text-xl">{monthTitle}</h2>
           <button
-            className="btn-ghost !px-4 !py-2"
+            className="btn-ghost shrink-0 !px-3 !py-2 sm:!px-4"
             onClick={() => {
               setMonth(today.slice(0, 7));
               setSelected(today);
@@ -225,14 +225,14 @@ export default function AgreementsDashboard({
             {t("ag.today")}
           </button>
           <button
-            className="icon-btn h-10 w-10 bg-surface-soft text-lg"
+            className="icon-btn h-9 w-9 shrink-0 bg-surface-soft text-lg sm:h-10 sm:w-10"
             aria-label={t("ag.prevMonth")}
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
           >
             ‹
           </button>
           <button
-            className="icon-btn h-10 w-10 bg-surface-soft text-lg"
+            className="icon-btn h-9 w-9 shrink-0 bg-surface-soft text-lg sm:h-10 sm:w-10"
             aria-label={t("ag.nextMonth")}
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
           >

@@ -92,7 +92,7 @@ export default function CommandPalette({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 p-4 pt-[10vh]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center scrim p-4 pt-[10vh]">
       <div className="animate-overlay absolute inset-0" onClick={onClose} aria-hidden="true" />
       <div className="glass glass-strong animate-pop relative z-10 w-full max-w-lg overflow-hidden rounded-2xl">
         <div className="flex items-center border-b border-surface-border">

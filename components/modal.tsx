@@ -100,7 +100,7 @@ export default function Modal({
       }`}
     >
       <div
-        className={`absolute inset-0 bg-black/40 ${closing ? "animate-overlay-out" : "animate-overlay"}`}
+        className={`absolute inset-0 scrim ${closing ? "animate-overlay-out" : "animate-overlay"}`}
         onClick={requestClose}
         aria-hidden="true"
       />

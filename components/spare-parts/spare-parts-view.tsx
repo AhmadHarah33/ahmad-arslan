@@ -875,7 +875,7 @@ function FilterSheet({
 }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end md:hidden">
-      <div className="animate-overlay absolute inset-0 bg-black/40" onClick={onClose} aria-hidden="true" />
+      <div className="animate-overlay absolute inset-0 scrim" onClick={onClose} aria-hidden="true" />
       <section
         role="dialog"
         aria-modal="true"

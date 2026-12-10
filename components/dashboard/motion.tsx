@@ -117,28 +117,16 @@ export function CountUp({
   );
 }
 
-// Fades and lifts its children in, `delay` ms after it enters view.
+// Plain wrapper. It used to hide its children until they scrolled into view,
+// which left the screen black for a moment on fast scrolls, so content now
+// shows straight away. `delay` is kept so callers don't need to change.
 export function Reveal({
   children,
-  delay = 0,
   className,
 }: {
   children: React.ReactNode;
   delay?: number;
   className?: string;
 }) {
-  const [ref, seen] = useInView<HTMLDivElement>();
-  return (
-    <div
-      ref={ref}
-      className={className}
-      style={{
-        opacity: seen ? 1 : 0,
-        transform: seen ? "none" : "translateY(14px) scale(0.985)",
-        transition: `opacity 600ms cubic-bezier(.2,.7,.2,1) ${delay}ms, transform 600ms cubic-bezier(.2,.7,.2,1) ${delay}ms`,
-      }}
-    >
-      {children}
-    </div>
-  );
+  return <div className={className}>{children}</div>;
 }
