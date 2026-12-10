@@ -46,12 +46,34 @@ export interface ChecklistItem {
 }
 
 // ---------- templates ----------
-export type TemplateKind = "installation" | "repair" | "agreement";
-export const TEMPLATE_KINDS: TemplateKind[] = ["repair", "installation", "agreement"];
+export type TemplateKind = "installation" | "repair" | "agreement" | "training";
+export const TEMPLATE_KINDS: TemplateKind[] = ["repair", "installation", "agreement", "training"];
+// Kinds whose templates are made per machine model (empty list = general).
+export const MODEL_KINDS: TemplateKind[] = ["agreement", "training"];
 export type BuiltinField = "complaint" | "findings" | "work_done" | "result" | "recommendations";
 export const BUILTIN_FIELDS: BuiltinField[] = ["complaint", "findings", "work_done", "result", "recommendations"];
-export type CustomFieldType = "text" | "yesno" | "number" | "choice" | "photos";
-export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["text", "yesno", "number", "choice", "photos"];
+export type CustomFieldType = "text" | "yesno" | "number" | "choice" | "photos" | "people";
+export const CUSTOM_FIELD_TYPES: CustomFieldType[] = ["text", "yesno", "number", "choice", "photos", "people"];
+
+// A "people" answer is a list of "name<TAB>title" rows (e.g. who was trained).
+export const MAX_PEOPLE = 20;
+export function personRow(v: string): { name: string; title: string } {
+  const [name = "", title = ""] = String(v ?? "").split("\t");
+  return { name: name.trim(), title: title.trim() };
+}
+export function personValue(name: string, title: string): string {
+  const clean = (x: string) => x.replace(/\t/g, " ").slice(0, 80);
+  return title.trim() ? `${clean(name)}\t${clean(title)}` : clean(name);
+}
+
+// A checklist line starting with "## " is a section title, not a tick box.
+export const SECTION_PREFIX = "## ";
+export function isSection(label: string): boolean {
+  return typeof label === "string" && label.startsWith(SECTION_PREFIX);
+}
+export function sectionTitle(label: string): string {
+  return label.slice(SECTION_PREFIX.length).trim();
+}
 
 // Photos live in the private "report-photos" bucket under <report id>/.
 export const REPORT_PHOTO_BUCKET = "report-photos";
@@ -132,6 +154,7 @@ export const KIND_VISIT: Record<TemplateKind, VisitType> = {
   installation: "installation",
   repair: "repair",
   agreement: "maintenance",
+  training: "training",
 };
 
 // Turn the head's edits into a clean template: built-ins always present once,
@@ -166,7 +189,7 @@ export function cleanTemplate(input: { name: string; fields: TemplateField[]; ch
   if (fields.length > 60) fields.length = 60;
   const checklist = (input.checklist ?? [])
     .map((c) => String(c ?? "").trim().slice(0, 160))
-    .filter(Boolean)
+    .filter((c) => c && !(isSection(c) && !sectionTitle(c)))
     .slice(0, 80);
   return { name: String(input.name ?? "").trim().slice(0, 120), fields, checklist };
 }

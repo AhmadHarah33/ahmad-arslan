@@ -7,7 +7,12 @@ import { toast, toastErr } from "@/lib/toast";
 import ReportDocument from "./report-document";
 import {
   CUSTOM_FIELD_TYPES,
+  KIND_VISIT,
+  MODEL_KINDS,
+  SECTION_PREFIX,
   TEMPLATE_KINDS,
+  isSection,
+  sectionTitle,
   type CustomFieldType,
   type ReportTemplate,
   type ServiceReport,
@@ -31,6 +36,22 @@ function toInput(t: ReportTemplate): TemplateInput {
 }
 
 function blank(kind: TemplateKind, name: string): TemplateInput {
+  if (kind === "training") {
+    return {
+      kind,
+      name,
+      fields: [
+        { id: "complaint", type: "builtin", label: "Müşteri şikayeti", hidden: true },
+        { id: "findings", type: "builtin", label: "Tespit", hidden: true },
+        { id: newId(), type: "people", label: "Eğitim alan kişiler" },
+        { id: "work_done", type: "builtin", label: "Eğitim özeti" },
+        { id: "result", type: "builtin", label: "Sonuç", hidden: true },
+        { id: "recommendations", type: "builtin", label: "Notlar" },
+      ],
+      checklist: [],
+      model_ids: [],
+    };
+  }
   return {
     kind,
     name,
@@ -133,13 +154,13 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
         left_date: null,
         arrived_at: "10:00",
         left_at: "11:30",
-        visit_type: "repair",
+        visit_type: KIND_VISIT[draft.kind],
         complaint: "…",
         findings: "…",
         work_done: "…",
         recommendations: "…",
         result: "fixed",
-        checklist: draft.checklist.map((label, i) => ({ label, done: i % 2 === 0 })),
+        checklist: draft.checklist.map((label, i) => ({ label, done: !isSection(label) && i % 3 !== 2 })),
         template_id: null,
         template: { kind: draft.kind, name: draft.name, fields: draft.fields, checklist: draft.checklist },
         answers: Object.fromEntries(
@@ -155,6 +176,8 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
                 ? "0"
                 : f.type === "photos"
                 ? ["preview/1", "preview/2", "preview/3"]
+                : f.type === "people"
+                ? ["Ali Yılmaz\tTeknisyen", "Ayşe Demir\tLaboratuvar sorumlusu"]
                 : "…",
             ])
         ),
@@ -215,7 +238,7 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
                         }`}
                       >
                         <span className="block truncate">{x.name}</span>
-                        {kind === "agreement" && (
+                        {MODEL_KINDS.includes(kind) && (
                           <span className="block truncate text-[11px] font-normal text-ink-faint">
                             {x.model_ids?.length
                               ? x.model_ids.map((id) => modelName.get(id) ?? "?").join(", ")
@@ -261,7 +284,7 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
                   <input className="input" value={draft.name} maxLength={120} onChange={(e) => edit({ name: e.target.value })} />
                 </div>
 
-                {draft.kind === "agreement" && (
+                {MODEL_KINDS.includes(draft.kind) && (
                   <ModelPicker
                     models={models}
                     selected={draft.model_ids}
@@ -374,18 +397,32 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
                   <p className="label">{t("tpl.checklist")}</p>
                   <p className="mb-2 text-xs text-ink-faint">{t("tpl.checklistHint")}</p>
                   <ul className="flex flex-col gap-1.5">
-                    {draft.checklist.map((c, i) => (
-                      <li key={i} className="flex items-center gap-1.5">
+                    {draft.checklist.map((c, i) => {
+                      const section = isSection(c);
+                      return (
+                      <li key={i} className={`flex items-center gap-1.5 ${section && i > 0 ? "mt-3" : ""}`}>
                         <MoveButtons
                           onUp={() => edit({ checklist: move(draft.checklist, i, -1) })}
                           onDown={() => edit({ checklist: move(draft.checklist, i, 1) })}
                         />
+                        {section && (
+                          <span className="shrink-0 rounded-full bg-brand-50 px-2 py-0.5 text-[11px] font-semibold text-ink">
+                            {t("tpl.section")}
+                          </span>
+                        )}
                         <input
-                          className="input h-10 min-w-0 flex-1 py-1.5"
-                          value={c}
+                          className={`input h-10 min-w-0 flex-1 py-1.5 ${section ? "font-bold" : ""}`}
+                          value={section ? sectionTitle(c) : c}
                           maxLength={160}
-                          autoFocus={c === "" && i === draft.checklist.length - 1}
-                          onChange={(e) => edit({ checklist: draft.checklist.map((x, j) => (j === i ? e.target.value : x)) })}
+                          placeholder={section ? t("tpl.sectionPlaceholder") : undefined}
+                          autoFocus={(c === "" || c === SECTION_PREFIX) && i === draft.checklist.length - 1}
+                          onChange={(e) =>
+                            edit({
+                              checklist: draft.checklist.map((x, j) =>
+                                j === i ? (section ? SECTION_PREFIX + e.target.value.trimStart() : e.target.value.replace(/^## /, "")) : x
+                              ),
+                            })
+                          }
                           onKeyDown={(e) => {
                             if (e.key === "Enter") {
                               e.preventDefault();
@@ -404,15 +441,25 @@ export default function TemplateEditor({ initial, models }: { initial: ReportTem
                           ×
                         </button>
                       </li>
-                    ))}
+                      );
+                    })}
                   </ul>
-                  <button
-                    type="button"
-                    className="mt-2 text-sm font-semibold text-brand-600"
-                    onClick={() => edit({ checklist: [...draft.checklist, ""] })}
-                  >
-                    + {t("tpl.addItem")}
-                  </button>
+                  <div className="mt-2 flex flex-wrap gap-4">
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-brand-600"
+                      onClick={() => edit({ checklist: [...draft.checklist, ""] })}
+                    >
+                      + {t("tpl.addItem")}
+                    </button>
+                    <button
+                      type="button"
+                      className="text-sm font-semibold text-brand-600"
+                      onClick={() => edit({ checklist: [...draft.checklist, SECTION_PREFIX] })}
+                    >
+                      + {t("tpl.addSection")}
+                    </button>
+                  </div>
                 </div>
               </>
             )}

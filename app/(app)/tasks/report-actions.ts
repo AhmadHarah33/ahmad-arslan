@@ -12,8 +12,13 @@ import {
   SIGN_LINK_DAYS,
   TEMPLATE_COLUMNS,
   MAX_PHOTOS_PER_FIELD,
+  MAX_PEOPLE,
+  MODEL_KINDS,
   checklistFrom,
   isReportPhotoPath,
+  isSection,
+  personRow,
+  personValue,
   templateFields,
   type AnswerValue,
   type ChecklistItem,
@@ -99,6 +104,15 @@ function cleanDraft(id: string, d: ReportDraftInput, template: TemplateSnapshot)
         const paths = Array.from(new Set(v.filter((p) => isReportPhotoPath(id, p)))).slice(0, MAX_PHOTOS_PER_FIELD);
         if (paths.length) answers[f.id] = paths;
       }
+    } else if (f.type === "people") {
+      if (Array.isArray(v)) {
+        const rows = v
+          .map((x) => personRow(String(x)))
+          .filter((r) => r.name)
+          .slice(0, MAX_PEOPLE)
+          .map((r) => personValue(r.name, r.title));
+        if (rows.length) answers[f.id] = rows;
+      }
     } else if (typeof v === "string" && v.trim()) {
       if (f.type === "choice" && !(f.options ?? []).includes(v)) continue;
       answers[f.id] = v.slice(0, f.type === "text" ? 2000 : 60);
@@ -116,7 +130,7 @@ function cleanDraft(id: string, d: ReportDraftInput, template: TemplateSnapshot)
     work_done: text(d.work_done),
     recommendations: text(d.recommendations),
     result: REPORT_RESULTS.includes(d.result) ? d.result : "fixed",
-    checklist: (template.checklist ?? []).map((label) => ({ label, done: ticked.has(label) })),
+    checklist: (template.checklist ?? []).map((label) => ({ label, done: !isSection(label) && ticked.has(label) })),
     answers,
   };
 }
@@ -226,10 +240,10 @@ export async function templatesForTask(taskId: string) {
   if (error) return { error: error.message };
   const templates = (list ?? []) as ReportTemplate[];
   const modelId = (task as { model_id: string | null } | null)?.model_id ?? null;
-  const forModel = templates.filter((t) => t.kind === "agreement" && modelId && t.model_ids?.includes(modelId));
+  const forModel = templates.filter((t) => MODEL_KINDS.includes(t.kind) && modelId && t.model_ids?.includes(modelId));
   const generalAgreement = templates.find((t) => t.kind === "agreement" && !t.model_ids?.length);
   const suggested = visit
-    ? (forModel[0] ?? generalAgreement)?.id
+    ? (forModel.find((t) => t.kind === "agreement") ?? generalAgreement)?.id
     : templates.find((t) => t.kind === "repair")?.id;
   return {
     ok: true as const,

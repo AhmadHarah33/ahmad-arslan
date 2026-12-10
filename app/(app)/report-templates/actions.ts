@@ -7,6 +7,7 @@ import { isHead } from "@/lib/permissions";
 import {
   TEMPLATE_COLUMNS,
   TEMPLATE_KINDS,
+  MODEL_KINDS,
   cleanTemplate,
   type ReportTemplate,
   type TemplateField,
@@ -39,7 +40,7 @@ export async function saveTemplate(id: string | null, input: TemplateInput) {
   const row = {
     kind: input.kind,
     ...clean,
-    model_ids: input.kind === "agreement" ? Array.from(new Set((input.model_ids ?? []).filter((m) => UUID.test(m)))) : [],
+    model_ids: MODEL_KINDS.includes(input.kind) ? Array.from(new Set((input.model_ids ?? []).filter((m) => UUID.test(m)))) : [],
   };
   const supabase = createClient();
   const q = id

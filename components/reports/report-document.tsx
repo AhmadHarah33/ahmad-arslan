@@ -1,5 +1,8 @@
 import {
   RESULT_TR,
+  isSection,
+  personRow,
+  sectionTitle,
   reportEngineers,
   reportTitle,
   visibleFields,
@@ -44,6 +47,17 @@ export default function ReportDocument({
   const info = report.info ?? {};
   const machine = [info.brand, info.model].filter(Boolean).join(" ");
   const checks = (report.checklist ?? []).filter((c) => c?.label);
+  const training = report.template?.kind === "training";
+  // The checklist in its sections ("## Title" lines start a new one).
+  const groups: { title: string; items: typeof checks }[] = [];
+  for (const c of checks) {
+    if (isSection(c.label)) groups.push({ title: sectionTitle(c.label), items: [] });
+    else {
+      if (!groups.length) groups.push({ title: "", items: [] });
+      groups[groups.length - 1].items.push(c);
+    }
+  }
+  const checkCount = groups.reduce((n, g) => n + g.items.length, 0);
 
   // The fields in the template's order. Long text gets its own block; short
   // answers (yes/no, numbers, choices) that follow each other share a table.
@@ -51,6 +65,7 @@ export default function ReportDocument({
     | { kind: "text"; title: string; text: string }
     | { kind: "short"; rows: [string, string][] }
     | { kind: "photos"; title: string; paths: string[] }
+    | { kind: "people"; title: string; rows: { name: string; title: string }[] }
   )[] = [];
   const shortValue = (f: TemplateField): string => {
     if (f.id === "result") return RESULT_TR[report.result] ?? "";
@@ -60,6 +75,12 @@ export default function ReportDocument({
     return f.type === "number" && f.unit ? `${v} ${f.unit}` : v;
   };
   for (const f of visibleFields(report.template)) {
+    if (f.type === "people") {
+      const v = report.answers?.[f.id];
+      const rows = (Array.isArray(v) ? v : []).map(personRow).filter((r) => r.name);
+      if (rows.length) blocks.push({ kind: "people", title: f.label, rows });
+      continue;
+    }
     if (f.type === "photos") {
       const v = report.answers?.[f.id];
       const paths = Array.isArray(v) ? v : [];
@@ -88,6 +109,32 @@ export default function ReportDocument({
       ? "Müşteri tarafından imzalanmadı"
       : null;
   const engineers = reportEngineers(report);
+
+  function checklistEl() {
+    if (checkCount === 0) return null;
+    return (
+      <div className="mb-4">
+        <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">
+          {training ? "Eğitim konuları" : "Kontrol listesi"}
+        </h3>
+        {groups.map((g, gi) => (
+          <div key={gi} className={`[break-inside:avoid] ${gi > 0 ? "mt-2" : ""}`}>
+            {g.title && <p className="mb-0.5 text-[13px] font-bold text-[#323490]">{g.title}</p>}
+            <ul className="grid grid-cols-1 gap-x-4 gap-y-0.5 text-sm sm:grid-cols-2">
+              {g.items.map((c, i) => (
+                <li key={i} className="flex items-start gap-2">
+                  <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-gray-500 text-[11px] leading-none">
+                    {c.done ? "✓" : ""}
+                  </span>
+                  {c.label}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </div>
+    );
+  }
 
   return (
     // lang="tr" so CSS uppercase writes İ/I correctly ("MÜŞTERİ", not "MÜŞTERI").
@@ -146,8 +193,25 @@ export default function ReportDocument({
         </table>
       </div>
 
+      {training && checklistEl()}
+
       {blocks.map((b, i) =>
-        b.kind === "photos" ? (
+        b.kind === "people" ? (
+          <div key={i} className="mb-4">
+            <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">{b.title}</h3>
+            <table className="w-full text-sm">
+              <tbody>
+                {b.rows.map((r, j) => (
+                  <tr key={j} className="border-b border-gray-100">
+                    <td className="w-8 py-1 text-gray-500">{j + 1}.</td>
+                    <td className="py-1 font-medium">{r.name}</td>
+                    <td className="py-1 text-gray-600">{r.title}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : b.kind === "photos" ? (
           <div key={i} className="mb-4">
             <h3 className="mb-1.5 text-sm font-bold uppercase tracking-wide text-gray-500">{b.title}</h3>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
@@ -201,20 +265,12 @@ export default function ReportDocument({
         </div>
       )}
 
-      {checks.length > 0 && (
-        <div className="mb-4">
-          <h3 className="mb-1 text-sm font-bold uppercase tracking-wide text-gray-500">Kontrol listesi</h3>
-          <ul className="grid grid-cols-1 gap-1 text-sm sm:grid-cols-2">
-            {checks.map((c, i) => (
-              <li key={i} className="flex items-start gap-2">
-                <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-sm border border-gray-500 text-[11px] leading-none">
-                  {c.done ? "✓" : ""}
-                </span>
-                {c.label}
-              </li>
-            ))}
-          </ul>
-        </div>
+      {!training && checklistEl()}
+
+      {training && checkCount > 0 && (
+        <p className="mt-6 text-sm [break-inside:avoid]">
+          Yukarıda işaretlenen konularda eğitim aldığımızı onaylarız.
+        </p>
       )}
 
       <div className="mt-8 grid grid-cols-2 items-start gap-8 text-sm [break-inside:avoid]">

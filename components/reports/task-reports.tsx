@@ -21,7 +21,12 @@ import {
   RESULT_TONE,
   SIGN_LINK_DAYS,
   TEMPLATE_KINDS,
+  MAX_PEOPLE,
   engineerNames,
+  isSection,
+  personRow,
+  personValue,
+  sectionTitle,
   reportEngineers,
   reportTitle,
   shortTime,
@@ -933,6 +938,77 @@ function ReportForm({
   const info = report.info ?? {};
   const machine = [info.brand, info.model].filter(Boolean).join(" ");
 
+  // The checklist split into sections ("## Title" lines). A training form is
+  // mostly the checklist, so there it comes before the other fields.
+  const checklistFirst = report.template?.kind === "training";
+  const groups: { title: string; items: number[] }[] = [];
+  draft.checklist.forEach((c, i) => {
+    if (isSection(c.label)) groups.push({ title: sectionTitle(c.label), items: [] });
+    else {
+      if (!groups.length) groups.push({ title: "", items: [] });
+      groups[groups.length - 1].items.push(i);
+    }
+  });
+  const tick = (idx: number[], done: boolean) =>
+    set(
+      "checklist",
+      draft.checklist.map((x, j) => (idx.includes(j) ? { ...x, done } : x))
+    );
+  const total = groups.reduce((n, g) => n + g.items.length, 0);
+  const doneCount = groups.reduce((n, g) => n + g.items.filter((i) => draft.checklist[i].done).length, 0);
+  const checklistBlock = total > 0 && (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <label className="label !mb-0">{t("report.checks")}</label>
+        <span className="text-xs font-semibold text-ink-muted tabular-nums">
+          {doneCount}/{total}
+        </span>
+      </div>
+      <div className="flex flex-col gap-3">
+        {groups.map((g, gi) => {
+          const all = g.items.length > 0 && g.items.every((i) => draft.checklist[i].done);
+          return (
+            <div key={gi}>
+              {g.title && (
+                <div className="mb-1.5 flex items-center justify-between gap-2">
+                  <p className="text-[13px] font-bold text-ink">{g.title}</p>
+                  {g.items.length > 1 && (
+                    <button
+                      type="button"
+                      className="shrink-0 text-xs font-semibold text-brand-600"
+                      onClick={() => tick(g.items, !all)}
+                    >
+                      {all ? t("report.untickAll") : t("report.tickAll")}
+                    </button>
+                  )}
+                </div>
+              )}
+              <div className="divide-y divide-surface-border overflow-hidden rounded-xl border border-surface-border bg-surface">
+                {g.items.map((i) => {
+                  const c = draft.checklist[i];
+                  return (
+                    <label
+                      key={i}
+                      className="flex min-h-[44px] cursor-pointer items-center gap-2.5 px-3 py-2 text-[13px] leading-snug text-ink"
+                    >
+                      <input
+                        type="checkbox"
+                        className="h-4 w-4 shrink-0"
+                        checked={c.done}
+                        onChange={(e) => tick([i], e.target.checked)}
+                      />
+                      {c.label}
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+
   return (
     <>
       <div className="rounded-2xl bg-surface-soft p-3 text-xs text-ink-muted">
@@ -1030,6 +1106,8 @@ function ReportForm({
         </div>
       </div>
 
+      {checklistFirst && checklistBlock}
+
       {visibleFields(report.template).map((f) => {
         if (f.id === "result") {
           return (
@@ -1086,6 +1164,16 @@ function ReportForm({
               label={f.label}
               paths={Array.isArray(value) ? value : []}
               onChange={(paths) => answer(paths.length ? (paths as any) : undefined)}
+            />
+          );
+        }
+        if (f.type === "people") {
+          return (
+            <PeopleField
+              key={f.id}
+              label={f.label}
+              rows={Array.isArray(value) ? value : []}
+              onChange={(rows) => answer(rows.length ? rows : undefined)}
             />
           );
         }
@@ -1148,35 +1236,69 @@ function ReportForm({
         );
       })}
 
-      {draft.checklist.length > 0 && (
-        <div>
-          <label className="label">{t("report.checks")}</label>
-          <div className="grid gap-1.5 sm:grid-cols-2">
-            {draft.checklist.map((c, i) => (
-              <label
-                key={i}
-                className="flex min-h-[44px] items-center gap-2.5 rounded-xl border border-surface-border bg-surface px-3 py-2 text-sm text-ink"
-              >
-                <input
-                  type="checkbox"
-                  className="h-4 w-4 shrink-0"
-                  checked={c.done}
-                  onChange={(e) =>
-                    set(
-                      "checklist",
-                      draft.checklist.map((x, j) => (j === i ? { ...x, done: e.target.checked } : x))
-                    )
-                  }
-                />
-                {c.label}
-              </label>
-            ))}
-          </div>
-        </div>
-      )}
+      {!checklistFirst && checklistBlock}
 
       <p className="text-xs text-ink-faint">{t("report.partsHint")}</p>
     </>
+  );
+}
+
+// A list of people (name + title), e.g. who was trained. Empty rows are kept
+// while typing and dropped when the report is saved.
+function PeopleField({
+  label,
+  rows,
+  onChange,
+}: {
+  label: string;
+  rows: string[];
+  onChange: (rows: string[]) => void;
+}) {
+  const t = useT();
+  const list = rows.length ? rows.map(personRow) : [{ name: "", title: "" }];
+  const update = (next: { name: string; title: string }[]) =>
+    onChange(next.every((r) => !r.name && !r.title) ? [] : next.map((r) => personValue(r.name, r.title)));
+  return (
+    <div>
+      <label className="label">{label}</label>
+      <div className="flex flex-col gap-1.5">
+        {list.map((r, i) => (
+          <div key={i} className="grid grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)_40px] gap-1.5">
+            <input
+              className="input min-w-0"
+              value={r.name}
+              maxLength={80}
+              placeholder={t("report.personName")}
+              onChange={(e) => update(list.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+            />
+            <input
+              className="input min-w-0"
+              value={r.title}
+              maxLength={80}
+              placeholder={t("report.personTitle")}
+              onChange={(e) => update(list.map((x, j) => (j === i ? { ...x, title: e.target.value } : x)))}
+            />
+            <button
+              type="button"
+              aria-label={t("tpl.remove")}
+              className="h-11 w-10 rounded-lg text-lg text-ink-faint hover:bg-surface-soft hover:text-ink"
+              onClick={() => update(list.filter((_, j) => j !== i))}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+      </div>
+      {list.length < MAX_PEOPLE && (
+        <button
+          type="button"
+          className="mt-1.5 text-sm font-semibold text-brand-600"
+          onClick={() => onChange([...list.map((r) => personValue(r.name, r.title)), ""])}
+        >
+          + {t("report.addPerson")}
+        </button>
+      )}
+    </div>
   );
 }
 
