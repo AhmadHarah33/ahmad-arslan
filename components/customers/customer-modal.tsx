@@ -1,5 +1,7 @@
 "use client";
 
+import { IconLink, IconMapPin, IconPencil, IconPhone } from "@tabler/icons-react";
+
 import { useState } from "react";
 import Link from "next/link";
 import type {
@@ -284,7 +286,7 @@ export default function CustomerModal({
     onSaved();
   }
 
-  const btn = "h-12 rounded-[14px] px-[18px] text-sm font-semibold transition disabled:opacity-50";
+  const btn = "h-11 rounded-md px-4 text-sm font-semibold transition disabled:opacity-50";
   const footer = (
     <div className="flex flex-wrap items-center justify-between gap-2">
       {!isNew ? (
@@ -307,11 +309,11 @@ export default function CustomerModal({
       <div className="ml-auto flex flex-wrap justify-end gap-2">
         {customer && !customer.is_approved && manager && (
           <>
-            <button className={`${btn} bg-surface-soft text-ink`} onClick={reject} disabled={saving}>
+            <button className={`${btn} border border-surface-border bg-surface text-ink hover:bg-surface-soft`} onClick={reject} disabled={saving}>
               {t("approval.reject")}
             </button>
             <button
-              className={`${btn} bg-brand-800 text-white`}
+              className={`${btn} bg-brand-600 text-white hover:bg-brand-700`}
               onClick={() => doApprove(customer.id)}
               disabled={saving}
             >
@@ -319,19 +321,19 @@ export default function CustomerModal({
             </button>
           </>
         )}
-        <button className={`${btn} bg-surface-soft text-ink`} onClick={onClose} disabled={saving}>
+        <button className={`${btn} border border-surface-border bg-surface text-ink hover:bg-surface-soft`} onClick={onClose} disabled={saving}>
           {t("common.cancel")}
         </button>
         {isNew && (
           <button
-            className={`${btn} border-[1.5px] border-brand-600 bg-surface text-brand-600`}
+            className={`${btn} border border-brand-600 bg-surface text-brand-600 hover:bg-brand-600/10`}
             onClick={() => save(true)}
             disabled={saving}
           >
             {t("customers.saveAndMachines")}
           </button>
         )}
-        <button className={`${btn} bg-ink px-6 text-surface hover:opacity-90`} onClick={() => save()} disabled={saving}>
+        <button className={`${btn} bg-brand-600 px-5 text-white hover:bg-brand-700`} onClick={() => save()} disabled={saving}>
           {saving ? t("common.saving") : t("common.save")}
         </button>
       </div>
@@ -347,7 +349,16 @@ export default function CustomerModal({
     const firstCity = nameOf(cities, savedMachines[0]?.cityId ?? "") || customer.location;
     const mapsQuery = [customer.name, firstCity].filter(Boolean).join(", ");
     const warrantyIn = autoWarranty ? warranty!.state === "in" : customer.status === "active";
-    const section = "rounded-[20px] bg-surface p-4";
+    const heading = "mb-1.5 text-sm font-semibold text-ink-muted";
+    const row = (label: string, value: React.ReactNode) => (
+      <div className="flex min-h-[36px] items-center gap-3 py-1">
+        <span className="w-[112px] shrink-0 text-sm text-ink-muted">{label}</span>
+        <span className="min-w-0 flex-1 text-sm text-ink">{value}</span>
+      </div>
+    );
+    const tone = warrantyIn ? "--tone-done" : "--tone-neutral";
+    const action =
+      "flex h-12 flex-1 items-center justify-center gap-2 rounded-lg border border-surface-border bg-surface text-sm font-medium text-ink transition hover:bg-surface-soft";
     return (
       <Modal
         title={t("customers.one")}
@@ -355,99 +366,102 @@ export default function CustomerModal({
         wide
         footer={
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              className="h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-semibold text-ink transition hover:opacity-80"
-              onClick={() => setViewing(false)}
-            >
-              ✎ {t("common.edit")}
+            <button type="button" className="btn-ghost h-11 px-4" onClick={() => setViewing(false)}>
+              <IconPencil className="h-4 w-4" stroke={1.9} />
+              {t("common.edit")}
             </button>
             <span className="flex-1" />
-            <button
-              type="button"
-              className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90"
-              onClick={onClose}
-            >
+            <button type="button" className="btn-ghost h-11 px-5" onClick={onClose}>
               {t("common.close")}
             </button>
           </div>
         }
       >
-        <div className="space-y-4">
-          {!customer.is_approved && (
-            <div className="flex items-center gap-2 rounded-xl border border-dashed border-surface-border px-3 py-2.5">
-              <PendingBadge action={customer.pending_action} />
-              <p className="text-xs text-ink-faint">{t("approval.pendingExplain")}</p>
-            </div>
-          )}
-
-          <section className="flex items-center gap-3 rounded-[20px] bg-brand-800 p-4 text-white">
+        <div className="mx-auto flex w-full max-w-[680px] flex-col gap-7 pb-2 pt-1">
+          <div>
             <span
               aria-hidden="true"
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] bg-emerald-500 text-base font-semibold"
+              className="flex h-[52px] w-[52px] items-center justify-center rounded-[10px] bg-surface-soft text-lg font-semibold text-ink-muted"
             >
               {initialsOf(customer.name)}
             </span>
-            <div className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[17px] font-semibold leading-snug">{customer.name}</span>
-              <span className="truncate text-xs text-brand-200">
-                {[customer.contact_person, firstCity].filter(Boolean).join(" · ") || "—"}
-              </span>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-1">
-              <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-800">
-                {t(warrantyIn ? "customers.warrantyIn" : "customers.warrantyOut")}
-              </span>
-              {warranty?.end && (
-                <span className="text-[11px] text-brand-200">{formatDate(warranty.end)}</span>
-              )}
-            </div>
-          </section>
+            <h1 className="mt-3.5 text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-[30px]">
+              {customer.name}
+            </h1>
+            {customer.company?.name || firstCity ? (
+              <p className="mt-1 text-[15px] text-ink-muted">
+                {[customer.company?.name, firstCity].filter(Boolean).join(", ")}
+              </p>
+            ) : null}
 
-          {(phone || mapsQuery) && (
-            <section className="grid grid-cols-2 gap-2">
-              {phone && dialable.length >= 6 ? (
-                <a
-                  href={`tel:${dialable}`}
-                  className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-surface text-sm font-semibold text-brand-600"
-                >
-                  📞 {phone}
-                </a>
-              ) : (
-                <span className="flex h-12 items-center justify-center rounded-[14px] bg-surface text-sm text-ink-muted">
-                  {phone || t("customers.noPhoneYet")}
+            {!customer.is_approved && (
+              <div className="mt-3 flex items-center gap-2 rounded-md bg-surface-soft px-3 py-2.5">
+                <PendingBadge action={customer.pending_action} />
+                <p className="text-[13px] text-ink-muted">{t("approval.pendingExplain")}</p>
+              </div>
+            )}
+
+            {((phone && dialable.length >= 6) || mapsQuery) && (
+              <div className="mt-5 flex gap-2">
+                {phone && dialable.length >= 6 && (
+                  <a href={`tel:${dialable}`} className={action}>
+                    <IconPhone className="h-[18px] w-[18px] text-ink-muted" stroke={1.8} />
+                    {t("customers.call")}
+                  </a>
+                )}
+                {mapsQuery && (
+                  <a
+                    href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className={action}
+                  >
+                    <IconMapPin className="h-[18px] w-[18px] text-ink-muted" stroke={1.8} />
+                    {t("taskView.maps")}
+                  </a>
+                )}
+              </div>
+            )}
+
+            {/* Properties */}
+            <div className="mt-5 border-y border-surface-border py-1.5">
+              {row(t("taskView.contact"), customer.contact_person || <span className="text-ink-faint">—</span>)}
+              {row(t("taskView.phone"), phone || <span className="text-ink-faint">{t("customers.noPhoneYet")}</span>)}
+              {row(t("customers.city"), firstCity || <span className="text-ink-faint">—</span>)}
+              {row(
+                t("customers.colWarranty"),
+                <span className="flex flex-wrap items-center gap-2">
+                  <span
+                    className="rounded px-2 py-0.5 text-[13px] font-medium"
+                    style={{ background: `rgb(var(${tone}) / 0.16)`, color: `rgb(var(${tone}-ink))` }}
+                  >
+                    {t(warrantyIn ? "customers.warrantyIn" : "customers.warrantyOut")}
+                  </span>
+                  {warranty?.end && <span className="text-[13px] text-ink-muted">{formatDate(warranty.end)}</span>}
                 </span>
               )}
-              {mapsQuery && (
-                <a
-                  href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="flex h-12 items-center justify-center gap-2 rounded-[14px] bg-surface text-sm font-semibold text-brand-600"
-                >
-                  📍 {t("taskView.maps")}
-                </a>
-              )}
-            </section>
-          )}
+            </div>
+          </div>
 
-          <section className={section}>
-            <p className="label">{t("customers.machines")}</p>
+          <section>
+            <h2 className={`${heading} flex items-baseline justify-between`}>
+              <span>{t("customers.machines")}</span>
+              <span className="font-normal text-ink-faint">{savedMachines.length}</span>
+            </h2>
             {savedMachines.length === 0 ? (
-              <p className="text-sm text-ink-faint">—</p>
+              <p className="text-[15px] text-ink-faint">—</p>
             ) : (
-              <ul className="divide-y divide-surface-border">
+              <ul className="flex flex-col gap-2">
                 {savedMachines.map((m) => (
-                  <li key={m.id!} className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 py-2 text-sm">
-                    <span className="font-semibold text-ink">
+                  <li key={m.id!} className="rounded-lg border border-surface-border px-3.5 py-3">
+                    <span className="block text-[15px] font-semibold text-ink">
                       {[nameOf(companies, m.companyId), nameOf(models, m.modelId)].filter(Boolean).join(" ") || "—"}
                     </span>
-                    {m.serial && <span className="text-xs text-ink-muted">SN {m.serial}</span>}
-                    {nameOf(cities, m.cityId) && (
-                      <span className="text-xs text-ink-muted">{nameOf(cities, m.cityId)}</span>
-                    )}
+                    <span className="block text-[13px] text-ink-muted">
+                      {[m.serial && `SN ${m.serial}`, nameOf(cities, m.cityId)].filter(Boolean).join(", ") || "—"}
+                    </span>
                     {m.warrantyEnd && (
-                      <span className="ml-auto text-xs text-ink-muted">
+                      <span className="mt-2.5 block border-t border-surface-border pt-2 text-[13px] text-ink-muted">
                         {t("customers.warrantyEnds")} {formatDate(m.warrantyEnd)}
                       </span>
                     )}
@@ -458,45 +472,48 @@ export default function CustomerModal({
           </section>
 
           {links.length > 0 && (
-            <section className={`${section} space-y-1.5`}>
-              <p className="label">{t("customers.links")}</p>
-              {links.map((l, i) => (
-                <a
-                  key={i}
-                  href={l.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="block truncate rounded-lg bg-surface-soft px-3 py-2 text-sm font-medium text-brand-600"
-                >
-                  🔗 {l.label || l.url}
-                </a>
-              ))}
+            <section>
+              <h2 className={heading}>{t("customers.links")}</h2>
+              <div className="flex flex-col">
+                {links.map((l, i) => (
+                  <a
+                    key={i}
+                    href={l.url}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="-mx-2 flex min-h-[40px] items-center gap-2.5 truncate rounded-md px-2 text-[15px] text-ink transition hover:bg-surface-soft"
+                  >
+                    <IconLink className="h-4 w-4 shrink-0 text-ink-muted" stroke={1.8} />
+                    <span className="truncate">{l.label || l.url}</span>
+                  </a>
+                ))}
+              </div>
             </section>
           )}
 
-          <section className={section}>
-            <p className="label">{t("report.section")}</p>
+          <section>
+            <h2 className={heading}>{t("report.section")}</h2>
             <CustomerReports customerId={customer.id} />
           </section>
 
-          <section className={section}>
-            <p className="label">{t("customers.agreements")}</p>
+          <section>
+            <h2 className={heading}>{t("customers.agreements")}</h2>
             <CustomerAgreements customerId={customer.id} />
           </section>
 
-          <section className={section}>
-            <p className="label">{t("doc.title")}</p>
+          <section>
+            <h2 className={heading}>{t("doc.title")}</h2>
             <CustomerDocuments customerId={customer.id} />
           </section>
 
-          <section className={section}>
-            <p className="label">{t("customers.serviceHistory")}</p>
+          <section>
+            <h2 className={heading}>{t("customers.serviceHistory")}</h2>
             <HistoryFileButton customerId={customer.id} />
             <ServiceHistory customerId={customer.id} />
           </section>
 
-          <section className={section}>
-            <p className="label">{t("customers.properties")}</p>
+          <section>
+            <h2 className={heading}>{t("customers.properties")}</h2>
             <CustomFields
               entity="customer"
               hideNames={["Brand", "Warranty"]}
@@ -506,9 +523,9 @@ export default function CustomerModal({
             />
           </section>
 
-          <section className={section}>
-            <p className="label">{t("customers.qr")}</p>
-            <div className="rounded-lg bg-white p-2 inline-block">
+          <section>
+            <h2 className={heading}>{t("customers.qr")}</h2>
+            <div className="inline-block rounded-lg border border-surface-border bg-white p-2">
               <QrCode value={customerQrValue(customer.name)} size={120} />
             </div>
           </section>
@@ -526,7 +543,7 @@ export default function CustomerModal({
     >
       <div className="space-y-4">
         {customer && !customer.is_approved && (
-          <div className="flex items-center gap-2 rounded-xl border border-dashed border-surface-border px-3 py-2.5">
+          <div className="flex items-center gap-2 rounded-md bg-surface-soft px-3 py-2.5">
             <PendingBadge action={customer.pending_action} />
             <p className="text-xs text-ink-faint">
               {t("approval.pendingExplain")}
@@ -537,32 +554,32 @@ export default function CustomerModal({
         {/* Phone: live preview, with the active/inactive switch on it */}
         <section
           aria-label="Preview"
-          className="flex items-center gap-3 rounded-[20px] bg-brand-800 p-3.5 text-white md:hidden"
+          className="flex items-center gap-3 rounded-lg bg-surface-soft p-3 text-ink md:hidden"
         >
           <span
             aria-hidden="true"
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-emerald-500 text-[15px] font-semibold"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-surface text-sm font-semibold text-ink-muted"
           >
             {name.trim() ? initialsOf(name) : "+"}
           </span>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className={`truncate text-[15px] font-semibold ${name.trim() ? "" : "text-white/45"}`}>
+            <span className={`truncate text-[15px] font-semibold ${name.trim() ? "" : "text-ink-faint"}`}>
               {name.trim() || t("customers.new")}
             </span>
-            <span className="truncate text-[11px] text-brand-200">
+            <span className="truncate text-xs text-ink-muted">
               {contactInfo.trim() || t("customers.noPhoneYet")}
             </span>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-1">
-            <span className="text-[10px] font-medium uppercase tracking-wider text-brand-200">
+            <span className="text-[11px] font-medium text-ink-muted">
               {t("customers.colWarranty")}
             </span>
             {autoWarranty ? (
-              <span className="rounded-full bg-white px-3 py-1.5 text-xs font-semibold text-brand-800">
+              <span className="rounded bg-surface px-2 py-1 text-xs font-semibold text-ink">
                 {t(status === "active" ? "customers.warrantyIn" : "customers.warrantyOut")}
               </span>
             ) : (
-            <div role="radiogroup" aria-label={t("customers.colWarranty")} className="flex rounded-full bg-white/[0.14] p-[3px]">
+            <div role="radiogroup" aria-label={t("customers.colWarranty")} className="flex rounded-md bg-surface p-[3px]">
               {(["active", "inactive"] as const).map((v) => {
                 const on = status === v;
                 return (
@@ -572,8 +589,8 @@ export default function CustomerModal({
                     role="radio"
                     aria-checked={on}
                     onClick={() => setStatus(v)}
-                    className={`h-8 min-w-[52px] rounded-full px-3 text-xs font-semibold transition ${
-                      on ? "bg-white text-brand-800" : "text-white/80"
+                    className={`h-8 min-w-[52px] rounded-[5px] px-3 text-xs font-semibold transition ${
+                      on ? "bg-surface-soft text-ink" : "text-ink-muted"
                     }`}
                   >
                     {t(v === "active" ? "customers.warrantyIn" : "customers.warrantyOut")}

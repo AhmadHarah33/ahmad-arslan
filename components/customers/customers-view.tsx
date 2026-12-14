@@ -5,9 +5,6 @@ import type { City, Company, Customer, MachineModel, Profile } from "@/lib/types
 import { isManager } from "@/lib/permissions";
 import { useRouter } from "next/navigation";
 import ImportExport from "@/components/data/import-export";
-import Fab from "@/components/fab";
-import PageTools from "@/components/page-tools";
-import StatCard from "@/components/stat-card";
 import { useT } from "@/lib/i18n/provider";
 import { toastErr } from "@/lib/toast";
 import { approveCustomer, rejectCustomer } from "@/app/(app)/customers/actions";
@@ -20,20 +17,6 @@ import type { CustomerWarranty } from "@/lib/warranty";
 
 const PAGE_SIZE = 25;
 
-// Soft tone pairs (bg / text) used for avatars and brand pills. Picked by
-// hashing an id so a customer or brand keeps its colour between visits.
-const TONES = [
-  "bg-brand-50 text-brand-800",
-  "bg-[rgb(var(--tone-done)/0.14)] text-[rgb(var(--tone-done-ink))]",
-  "bg-[rgb(var(--tone-warn)/0.16)] text-[rgb(var(--tone-warn-ink))]",
-  "bg-[rgb(var(--tone-stuck)/0.14)] text-[rgb(var(--tone-stuck-ink))]",
-  "bg-[rgb(var(--tone-neutral)/0.16)] text-[rgb(var(--tone-neutral-ink))]",
-];
-function toneFor(key: string) {
-  let h = 0;
-  for (let i = 0; i < key.length; i++) h = (h * 31 + key.charCodeAt(i)) | 0;
-  return TONES[Math.abs(h) % TONES.length];
-}
 function initials(name: string) {
   const p = name.trim().split(/\s+/).filter(Boolean);
   if (p.length === 0) return "?";
@@ -144,21 +127,7 @@ export default function CustomersView({
     () => Array.from(new Set(initialCustomers.map((c) => c.location).filter(Boolean))).sort(),
     [initialCustomers]
   );
-  const brandCount = useMemo(
-    () => new Set(initialCustomers.map((c) => c.company_id).filter(Boolean)).size,
-    [initialCustomers]
-  );
 
-  const topCities = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const c of initialCustomers) if (c.location) n.set(c.location, (n.get(c.location) ?? 0) + 1);
-    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(" · ");
-  }, [initialCustomers]);
-  const topBrands = useMemo(() => {
-    const n = new Map<string, number>();
-    for (const c of initialCustomers) if (c.company) n.set(c.company.name, (n.get(c.company.name) ?? 0) + 1);
-    return [...n.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([k, v]) => `${k} ${v}`).join(" · ");
-  }, [initialCustomers]);
 
   function selectBrand(id: string) {
     const params = new URLSearchParams();
@@ -240,57 +209,89 @@ export default function CustomersView({
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Header */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">
-            {t("customers.title")}
-          </h1>
-          <span className="text-[13px] text-ink-muted">{t("customers.subtitle")}</span>
+      {/* Header: title and one sentence about the list. The warranties that
+          end soon are a link inside it rather than a tile. */}
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
+          {t("customers.title")}
+        </h1>
+        <p className="mt-1 text-[15px] text-ink-muted">
+          {t("customers.summary")
+            .replace("{n}", String(initialCustomers.length))
+            .replace("{c}", String(cityList.length))
+            .replace("{w}", String(inWarrantyCount))}
+          {expiring.length > 0 && (
+            <>
+              {" "}
+              <button
+                type="button"
+                onClick={() => setExpiringOpen(true)}
+                className="font-medium underline decoration-[rgb(var(--tone-warn-ink)/0.4)] underline-offset-[3px]"
+                style={{ color: "rgb(var(--tone-warn-ink))" }}
+              >
+                {expiring.length} {t("customers.expiringSoon")}
+              </button>
+            </>
+          )}
+        </p>
+      </div>
+
+      {/* Toolbar: brand tabs on the left; filter, import/export and the blue
+          New on the right. */}
+      <div className="-mt-1 flex items-center gap-1 border-b border-surface-border pb-2">
+        <div role="tablist" aria-label={t("customers.brand")} className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+          {brandChips.map((b) => {
+            const n =
+              b.id === ""
+                ? Object.values(brandCounts).reduce((x, y) => x + y, 0)
+                : brandCounts[b.id] ?? 0;
+            const on = brandFilter === b.id;
+            return (
+              <button
+                key={b.id || "all"}
+                role="tab"
+                aria-selected={on}
+                onClick={() => selectBrand(b.id)}
+                className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition ${
+                  on ? "bg-surface-soft font-semibold text-ink" : "font-medium text-ink-muted hover:bg-surface-soft hover:text-ink"
+                }`}
+              >
+                {b.label}
+                <span className="hidden font-normal text-ink-faint sm:inline">{n}</span>
+              </button>
+            );
+          })}
         </div>
-        <PageTools />
-        <div className="flex items-center gap-2">
+        <span className="flex-1" />
+        <button
+          aria-label={t("customers.filters")}
+          aria-haspopup="dialog"
+          onClick={() => setSheet(true)}
+          className={`relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition md:hidden ${
+            activeCount > 0 ? "bg-surface-soft text-ink" : "text-ink-muted hover:bg-surface-soft hover:text-ink"
+          }`}
+        >
+          <FilterIcon className="h-[18px] w-[18px]" />
+          {activeCount > 0 && (
+            <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-brand-600" aria-hidden="true" />
+          )}
+        </button>
+        <div className="hidden shrink-0 md:block [&_.btn-ghost]:h-8 [&_.btn-ghost]:border-0 [&_.btn-ghost]:px-2.5 [&_.btn-ghost]:py-0 [&_.btn-ghost]:text-[13px] [&_.btn-ghost]:text-ink-muted">
           <ImportExport
             kind="customers"
             columns={["name", "city", "model", "sn", "brand"]}
             exportRows={exportRows}
           />
-          <button
-            className="hidden h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-surface transition hover:opacity-90 md:inline-flex"
-            onClick={() => setModal({ open: true, customer: null })}
-          >
-            + {t("customers.new")}
-          </button>
         </div>
+        <button
+          type="button"
+          onClick={() => setModal({ open: true, customer: null })}
+          className="btn-primary ml-1 h-8 shrink-0 gap-1.5 px-3 py-0"
+        >
+          <PlusIcon className="h-3.5 w-3.5" />
+          {t("tasks.new")}
+        </button>
       </div>
-
-      <Fab onClick={() => setModal({ open: true, customer: null })} />
-
-      {/* Stat tiles */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard
-          value={initialCustomers.length}
-          label={t("customers.statCustomers")}
-          sub={`${initialCustomers.length - inWarrantyCount} ${t("customers.warrantyOut").toLowerCase()}`}
-        />
-        <StatCard
-          value={inWarrantyCount}
-          label={t("customers.inWarranty")}
-          sub={expiring.length > 0 ? `${expiring.length} ${t("customers.expiringSoon")} ›` : ""}
-          warn={expiring.length > 0}
-          onClick={expiring.length > 0 ? () => setExpiringOpen(true) : undefined}
-        />
-        <StatCard
-          value={cityList.length}
-          label={t("customers.statCities")}
-          sub={topCities}
-        />
-        <StatCard
-          value={brandCount}
-          label={t("customers.statBrands")}
-          sub={topBrands}
-        />
-      </section>
 
       {expiringOpen && (
         <Modal title={t("customers.warrantyBanner")} onClose={() => setExpiringOpen(false)}>
@@ -316,61 +317,17 @@ export default function CustomersView({
         </Modal>
       )}
 
-      {/* Search + brand filter */}
-      <div className="flex flex-wrap items-center gap-3">
-        <label className="flex h-12 min-w-0 flex-1 basis-[320px] items-center gap-2.5 rounded-full bg-surface px-5 text-ink-faint">
-          <SearchIcon className="h-[17px] w-[17px] shrink-0" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("customers.searchPlaceholder")}
-            aria-label={t("customers.searchPlaceholder")}
-            className="min-w-0 flex-1 bg-transparent text-sm text-ink outline-none placeholder:text-ink-faint"
-          />
-        </label>
-
-        {/* Brand chips (desktop) — the same single-brand filter the sidebar
-            tree drives, kept in the URL. */}
-        <div role="tablist" className="seg hidden max-w-full flex-wrap md:inline-flex">
-          {brandChips.map((b) => {
-            const n =
-              b.id === ""
-                ? Object.values(brandCounts).reduce((x, y) => x + y, 0)
-                : brandCounts[b.id] ?? 0;
-            const on = brandFilter === b.id;
-            return (
-              <button
-                key={b.id || "all"}
-                role="tab"
-                aria-selected={on}
-                onClick={() => selectBrand(b.id)}
-                className={`seg-btn whitespace-nowrap ${on ? "seg-btn-on" : ""}`}
-              >
-                {b.label}
-                <span className="text-xs font-normal text-ink-faint">{n}</span>
-              </button>
-            );
-          })}
-        </div>
-
-        {/* Filter button (phone) */}
-        <button
-          aria-label={t("customers.filters")}
-          aria-haspopup="dialog"
-          onClick={() => setSheet(true)}
-          className={`relative flex h-12 w-12 shrink-0 items-center justify-center rounded-[14px] md:hidden ${
-            activeCount > 0 ? "bg-brand-800 text-white" : "bg-surface text-ink"
-          }`}
-        >
-          <FilterIcon className="h-[18px] w-[18px]" />
-          {activeCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full border-2 border-[rgb(var(--canvas))] bg-emerald-500 px-1 text-[10px] font-bold text-white">
-              {activeCount}
-            </span>
-          )}
-        </button>
-      </div>
+      <label className="flex h-11 items-center gap-2 rounded-md bg-surface-soft px-3 text-ink-faint">
+        <SearchIcon className="h-[17px] w-[17px] shrink-0" />
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={t("customers.searchPlaceholder")}
+          aria-label={t("customers.searchPlaceholder")}
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+        />
+      </label>
 
       {pendingOnly && (
         <div className="flex">
@@ -379,9 +336,9 @@ export default function CustomersView({
               setPendingOnly(false);
               if (initialPending) router.replace("/customers");
             }}
-            className="flex h-[34px] items-center gap-1.5 rounded-full bg-brand-800 pl-3 pr-2 text-xs font-medium text-white"
+            className="flex h-8 items-center gap-1.5 rounded-md bg-surface-soft pl-2.5 pr-2 text-[13px] font-medium text-ink"
           >
-            {t("act.customerEdits")} · {filtered.length} <span aria-hidden="true" className="text-sm text-brand-200">×</span>
+            {t("act.customerEdits")} · {filtered.length} <span aria-hidden="true" className="text-sm text-ink-faint">×</span>
           </button>
         </div>
       )}
@@ -392,25 +349,25 @@ export default function CustomersView({
           {brandFilter && (
             <button
               onClick={() => selectBrand("")}
-              className="flex h-[34px] items-center gap-1.5 rounded-full bg-brand-800 pl-3 pr-2 text-xs font-medium text-white"
+              className="flex h-8 items-center gap-1.5 rounded-md bg-surface-soft pl-2.5 pr-2 text-[13px] font-medium text-ink"
             >
-              {brandName} <span aria-hidden="true" className="text-sm text-brand-200">×</span>
+              {brandName} <span aria-hidden="true" className="text-sm text-ink-faint">×</span>
             </button>
           )}
           {Array.from(cityFilter).map((c) => (
             <button
               key={c}
               onClick={() => toggleCity(c)}
-              className="flex h-[34px] items-center gap-1.5 rounded-full bg-brand-800 pl-3 pr-2 text-xs font-medium text-white"
+              className="flex h-8 items-center gap-1.5 rounded-md bg-surface-soft pl-2.5 pr-2 text-[13px] font-medium text-ink"
             >
-              {c} <span aria-hidden="true" className="text-sm text-brand-200">×</span>
+              {c} <span aria-hidden="true" className="text-sm text-ink-faint">×</span>
             </button>
           ))}
         </div>
       )}
 
       {filtered.length === 0 ? (
-        <div className="rounded-[28px] bg-surface px-5 py-10 text-center text-sm text-ink-muted">
+        <div className="py-10 text-center text-[15px] text-ink-muted">
           {t("customers.none")}
         </div>
       ) : (
@@ -418,11 +375,11 @@ export default function CustomersView({
           {/* Desktop table */}
           <section
             aria-label={t("customers.title")}
-            className="hidden overflow-hidden rounded-[28px] bg-surface md:block"
+            className="hidden md:block"
           >
             <div className="overflow-x-auto">
               <div className="min-w-[1050px]">
-                <div className={`${ROW} border-b border-surface-border py-3.5 text-[11px] font-semibold uppercase tracking-wider text-ink-muted`}>
+                <div className={`${ROW} border-b border-surface-border py-2 text-[13px] text-ink-muted`}>
                   <span>{t("customers.colCustomer")}</span>
                   <span>{t("customers.city")}</span>
                   <span>{t("customers.brand")}</span>
@@ -434,9 +391,9 @@ export default function CustomersView({
                 {shown.map((c, i) => (
                   <Fragment key={c.id}>
                     {(i === 0 || brandHeading(shown[i - 1]) !== brandHeading(c)) && (
-                      <div className="flex items-center gap-2.5 border-b border-surface-border bg-surface-soft/70 px-5 py-2.5">
-                        <span className="text-xs font-bold uppercase tracking-wider text-ink">{brandHeading(c)}</span>
-                        <span className="rounded-full bg-surface px-2 py-px text-[11px] font-semibold text-ink-muted">
+                      <div className="flex items-baseline gap-2 border-b border-surface-border px-2 pb-1.5 pt-6">
+                        <span className="text-sm font-semibold text-ink">{brandHeading(c)}</span>
+                        <span className="text-[13px] text-ink-faint">
                           {sorted.filter((x) => brandHeading(x) === brandHeading(c)).length}
                         </span>
                       </div>
@@ -444,16 +401,16 @@ export default function CustomersView({
                   <div
                     key={c.id}
                     onClick={() => setModal({ open: true, customer: c })}
-                    className={`${ROW} cursor-pointer border-b border-surface-border py-2.5 transition hover:bg-surface-soft`}
+                    className={`${ROW} cursor-pointer border-b border-surface-border py-2 transition hover:bg-surface-soft`}
                   >
                     <div className="flex min-w-0 items-center gap-3">
                       <span
-                        className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-surface-soft text-xs font-bold text-ink-muted"
+                        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted"
                       >
                         {initials(c.name)}
                       </span>
                       <div className="flex min-w-0 flex-col">
-                        <span className="truncate text-sm font-semibold text-ink">{c.name}</span>
+                        <span className="truncate text-sm font-medium text-ink">{c.name}</span>
                         <span className="truncate text-xs text-ink-muted">{machineLine(c)}</span>
                       </div>
                     </div>
@@ -461,7 +418,7 @@ export default function CustomersView({
                     <span>
                       {c.company ? (
                         <span
-                          className={`inline-block max-w-full truncate rounded-lg px-2.5 py-[3px] text-[11px] font-semibold ${toneFor(c.company.id)}`}
+                          className="inline-block max-w-full truncate rounded bg-surface-soft px-2 py-0.5 text-xs font-medium text-ink-muted"
                         >
                           {c.company.name}
                         </span>
@@ -469,7 +426,7 @@ export default function CustomersView({
                         <span className="text-[13px] text-ink-faint">—</span>
                       )}
                     </span>
-                    <span className="truncate font-mono text-xs text-ink-muted" title={c.serial_number}>
+                    <span className="truncate text-[13px] tabular-nums text-ink-muted" title={c.serial_number}>
                       {c.serial_number || "—"}
                     </span>
                     <div className="flex min-w-0 flex-col">
@@ -499,7 +456,7 @@ export default function CustomersView({
                         <button
                           aria-label={t("common.edit")}
                           onClick={() => setModal({ open: true, customer: c })}
-                          className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-surface-soft text-ink-muted transition hover:text-ink"
+                          className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-soft hover:text-ink"
                         >
                           <PencilIcon className="h-[15px] w-[15px]" />
                         </button>
@@ -508,7 +465,7 @@ export default function CustomersView({
                   </div>
                   </Fragment>
                 ))}
-                <div className="flex items-center justify-between px-5 py-3.5 text-xs text-ink-muted">
+                <div className="flex items-center justify-between px-2 py-3.5 text-[13px] text-ink-muted">
                   <span>
                     {t("pg.showing")} {page * PAGE_SIZE + 1}–{page * PAGE_SIZE + shown.length} {t("pg.of")} {filtered.length}
                   </span>
@@ -517,14 +474,14 @@ export default function CustomersView({
                       <button
                         disabled={page === 0}
                         onClick={() => setPage((p) => p - 1)}
-                        className="h-[34px] rounded-[10px] bg-surface-soft px-3 text-xs text-ink disabled:opacity-40"
+                        className="btn-ghost h-8 px-3 py-0 text-[13px]"
                       >
                         {t("pg.prev")}
                       </button>
                       <button
                         disabled={page >= pageCount - 1}
                         onClick={() => setPage((p) => p + 1)}
-                        className="h-[34px] rounded-[10px] bg-ink px-3 text-xs text-surface disabled:opacity-40"
+                        className="btn-ghost h-8 px-3 py-0 text-[13px]"
                       >
                         {t("pg.next")}
                       </button>
@@ -535,49 +492,40 @@ export default function CustomersView({
             </div>
           </section>
 
-          {/* Phone cards */}
-          <div className="flex flex-col gap-2.5 md:hidden">
+          {/* Phone: plain rows under a grey brand heading */}
+          <div className="flex flex-col md:hidden">
             {shown.map((c, i) => {
               const tel = callHref(c);
+              const w = warrantyOf(c);
+              const sub = [c.location, c.contact_person].filter(Boolean).join(", ") || machineLine(c);
               return (
                 <Fragment key={c.id}>
                 {(i === 0 || brandHeading(shown[i - 1]) !== brandHeading(c)) && (
-                  <span className="px-1.5 pt-1.5 text-xs font-bold uppercase tracking-wider text-ink-muted">
-                    {brandHeading(c)}
-                  </span>
+                  <div className="flex items-baseline justify-between pb-1 pt-5 first:pt-1">
+                    <span className="text-sm font-semibold text-ink-muted">{brandHeading(c)}</span>
+                    <span className="text-[13px] text-ink-faint">
+                      {sorted.filter((x) => brandHeading(x) === brandHeading(c)).length}
+                    </span>
+                  </div>
                 )}
                 <article
                   onClick={() => setModal({ open: true, customer: c })}
-                  className="flex cursor-pointer items-center gap-3 rounded-[28px] bg-surface p-3.5"
+                  className="-mx-2 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition active:bg-surface-soft"
                 >
-                  <span
-                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-surface-soft text-[13px] font-bold text-ink-muted"
-                  >
+                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
                     {initials(c.name)}
                   </span>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <span className="truncate text-[15px] font-semibold text-ink">{c.name}</span>
-                    <span className="flex min-w-0 items-center gap-1.5 text-xs text-ink-muted">
-                      {c.company && (
-                        <span className={`shrink-0 rounded-md px-1.5 py-px text-[10px] font-semibold ${toneFor(c.company.id)}`}>
-                          {c.company.name}
-                        </span>
-                      )}
-                      <span className="truncate">
-                        {[c.machine, c.location].filter(Boolean).join(" · ") || machineLine(c)}
-                      </span>
-                    </span>
-                    <span className="flex items-center gap-2 truncate text-xs text-ink-muted">
-                      {c.contact_person}
-                      {!c.is_approved && <PendingBadge action={c.pending_action} />}
-                    </span>
+                  <div className="flex min-w-0 flex-1 flex-col">
+                    <span className="truncate text-[15px] font-medium text-ink">{c.name}</span>
+                    <span className="truncate text-[13px] text-ink-muted">{sub}</span>
                   </div>
+                  {!c.is_approved ? <PendingBadge action={c.pending_action} /> : <WarrantyPill label={w.label} tone={w.tone} />}
                   {tel && (
                     <a
                       href={tel}
                       onClick={(e) => e.stopPropagation()}
                       aria-label={`${t("customers.call")} ${c.contact_person || c.name}`}
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-[rgb(var(--tone-done)/0.14)] text-[rgb(var(--tone-done-ink))]"
+                      className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-muted transition active:bg-surface-soft"
                     >
                       <PhoneIcon className="h-[18px] w-[18px]" />
                     </a>
@@ -587,11 +535,11 @@ export default function CustomersView({
               );
             })}
             {pageCount > 1 && (
-              <div className="flex items-center justify-between pt-1 text-xs text-ink-muted">
+              <div className="flex items-center justify-between pt-3 text-[13px] text-ink-muted">
                 <button
                   disabled={page === 0}
                   onClick={() => setPage((p) => p - 1)}
-                  className="h-10 rounded-xl bg-surface px-4 text-ink disabled:opacity-40"
+                  className="btn-ghost h-10 px-4 py-0"
                 >
                   {t("pg.prev")}
                 </button>
@@ -601,7 +549,7 @@ export default function CustomersView({
                 <button
                   disabled={page >= pageCount - 1}
                   onClick={() => setPage((p) => p + 1)}
-                  className="h-10 rounded-xl bg-ink px-4 text-surface disabled:opacity-40"
+                  className="btn-ghost h-10 px-4 py-0"
                 >
                   {t("pg.next")}
                 </button>
@@ -658,23 +606,9 @@ const ROW =
 function WarrantyPill({ label, tone }: { label: string; tone: string }) {
   return (
     <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] font-semibold"
-      style={{ background: `rgb(var(${tone}) / 0.14)`, color: `rgb(var(${tone}-ink))` }}
+      className="inline-flex shrink-0 items-center whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium"
+      style={{ background: `rgb(var(${tone}) / 0.16)`, color: `rgb(var(${tone}-ink))` }}
     >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${tone}-ink))` }} />
-      {label}
-    </span>
-  );
-}
-
-function StatusPill({ active, label }: { active: boolean; label: string }) {
-  const v = active ? "--tone-done" : "--tone-neutral";
-  return (
-    <span
-      className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-[3px] text-[11px] font-semibold"
-      style={{ background: `rgb(var(${v}) / 0.14)`, color: `rgb(var(${v}-ink))` }}
-    >
-      <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${v}-ink))` }} />
       {label}
     </span>
   );
@@ -718,7 +652,7 @@ function FilterSheet({
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className="animate-window relative z-10 flex max-h-[80vh] w-full flex-col rounded-t-[26px] bg-surface"
+        className="animate-window relative z-10 flex max-h-[80vh] w-full flex-col rounded-t-2xl bg-surface"
       >
         <div className="sheet-handle" />
         <div className="flex items-center justify-between px-5 pb-1">
@@ -739,13 +673,13 @@ function FilterSheet({
                     role="checkbox"
                     aria-checked={on}
                     onClick={() => onBrand(b.id)}
-                    className={`flex h-[46px] items-center gap-2 rounded-[13px] border px-3 text-left text-[13px] font-medium ${
-                      on ? "border-brand-800 bg-brand-50 text-brand-800" : "border-surface-border text-ink"
+                    className={`flex h-[46px] items-center gap-2 rounded-md border px-3 text-left text-[13px] font-medium ${
+                      on ? "border-brand-600 bg-brand-600/10 text-ink" : "border-surface-border text-ink"
                     }`}
                   >
                     <span
                       className={`flex h-[18px] w-[18px] items-center justify-center rounded-md border-[1.5px] text-[11px] text-white ${
-                        on ? "border-brand-800 bg-brand-800" : "border-surface-border"
+                        on ? "border-brand-600 bg-brand-600" : "border-surface-border"
                       }`}
                     >
                       {on ? "✓" : ""}
@@ -768,8 +702,8 @@ function FilterSheet({
                       role="checkbox"
                       aria-checked={on}
                       onClick={() => onCity(c)}
-                      className={`h-10 rounded-full border px-3.5 text-[12.5px] font-medium ${
-                        on ? "border-brand-800 bg-brand-800 text-white" : "border-surface-border text-ink"
+                      className={`h-10 rounded-md border px-3.5 text-[13px] font-medium ${
+                        on ? "border-brand-600 bg-brand-600/10 text-ink" : "border-surface-border text-ink"
                       }`}
                     >
                       {c}
@@ -786,7 +720,7 @@ function FilterSheet({
         >
           <button
             onClick={onClose}
-            className="h-[52px] w-full rounded-2xl bg-brand-800 text-sm font-semibold text-white"
+            className="btn-primary h-12 w-full"
           >
             {applyLabel}
           </button>
@@ -809,6 +743,13 @@ function FilterIcon(p: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" {...p}>
       <path d="M4 6h16M7 12h10M10 18h4" />
+    </svg>
+  );
+}
+function PlusIcon(p: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" {...p}>
+      <path d="M12 5v14M5 12h14" />
     </svg>
   );
 }

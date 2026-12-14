@@ -196,9 +196,9 @@ function FieldRow({
   }
 
   return (
-    <div className="grid grid-cols-1 gap-1 sm:grid-cols-[7.5rem,1fr] sm:items-start sm:gap-3">
+    <div className="grid grid-cols-1 gap-1 sm:grid-cols-[144px,1fr] sm:items-start sm:gap-3">
       <div className="flex items-center gap-1 sm:pt-1.5">
-        <span className="truncate text-xs font-semibold uppercase tracking-wide text-ink-muted">
+        <span className="truncate text-sm text-ink-muted">
           {label}
         </span>
         {canManage && (

@@ -176,6 +176,7 @@ const en = {
   // Customers
   "customers.title": "Customers",
   "customers.subtitle": "Clinics, labs and their machines",
+  "customers.summary": "{n} clinics and labs in {c} cities, {w} in warranty.",
   "customers.colWarranty": "Warranty",
   "customers.warrantyIn": "In",
   "customers.warrantyOut": "Out",
@@ -1336,6 +1337,7 @@ const tr: Record<StringKey, string> = {
 
   "customers.title": "Müşteriler",
   "customers.subtitle": "Klinikler, laboratuvarlar ve makineleri",
+  "customers.summary": "{c} şehirde {n} klinik ve laboratuvar, {w} tanesi garantide.",
   "customers.colWarranty": "Garanti",
   "customers.warrantyIn": "İçinde",
   "customers.warrantyOut": "Dışında",
