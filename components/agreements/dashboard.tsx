@@ -1,9 +1,7 @@
 "use client";
 
 import { Fragment, useMemo, useState } from "react";
-import StatCard from "@/components/stat-card";
 import Link from "next/link";
-import PageTools from "@/components/page-tools";
 import { useRouter } from "next/navigation";
 import { useLanguage, useT } from "@/lib/i18n/provider";
 import { toast, toastErr } from "@/lib/toast";
@@ -42,18 +40,22 @@ const DOT: Record<ChipKind | "late", string> = {
   late: "bg-[rgb(var(--tone-stuck))]",
 };
 const CHIP_TONE: Record<ChipKind, string> = {
-  periodic: "tone-progress",
-  annual: "tone-purple",
-  "warranty-ends": "tone-orange",
+  periodic: "--tone-progress",
+  annual: "--tone-purple",
+  "warranty-ends": "--tone-orange",
 };
 const STATUS_TONE: Record<DisplayStatus, string> = {
-  draft: "tone-neutral",
-  active: "tone-done",
-  ended: "tone-neutral",
-  expiring: "tone-orange",
-  overdue: "tone-stuck",
-  unpaid: "tone-stuck",
+  draft: "--tone-neutral",
+  active: "--tone-done",
+  ended: "--tone-neutral",
+  expiring: "--tone-orange",
+  overdue: "--tone-stuck",
+  unpaid: "--tone-stuck",
 };
+// Flat tinted label, the same as the status pills everywhere else.
+const tint = (v: string) => ({ background: `rgb(var(${v}) / 0.16)`, color: `rgb(var(${v}-ink))` });
+const PILL = "inline-block whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium";
+const HEADING = "text-sm font-semibold text-ink-muted";
 
 const chipDot = (c: CalendarChip) => DOT[c.state === "late" ? "late" : c.kind];
 
@@ -159,64 +161,84 @@ export default function AgreementsDashboard({
   return (
     <div>
       {/* Header */}
-      <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-[28px]">
-            {t("ag.title")}
-          </h1>
-          <p className="mt-1 text-sm text-ink-muted">{t("ag.subtitle")}</p>
-        </div>
-        <div className="flex items-center gap-3">
-          <PageTools />
-          <Link href="/agreements/new" className="btn-primary">
-            + {t("ag.new")}
-          </Link>
-        </div>
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
+          {t("ag.title")}
+        </h1>
+        <p className="mt-1 text-[15px] text-ink-muted">{t("ag.subtitle")}</p>
       </div>
 
-      <div className="seg mb-5 max-w-full overflow-x-auto" role="tablist">
-        {tabs.map((f) => (
-          <button
-            key={f}
-            role="tab"
-            aria-selected={filter === f}
-            className={`seg-btn whitespace-nowrap ${filter === f ? "seg-btn-on" : ""}`}
-            onClick={() => setFilter(f)}
-          >
-            {t(`ag.tab.${f}` as const)}
-            <span className="text-xs text-ink-faint">{counts[f]}</span>
-          </button>
+      {/* Toolbar: plan tabs and the blue New */}
+      <div className="mt-4 flex items-center gap-1 border-b border-surface-border pb-2">
+        <div role="tablist" aria-label={t("ag.title")} className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+          {tabs.map((f) => {
+            const on = filter === f;
+            return (
+              <button
+                key={f}
+                role="tab"
+                aria-selected={on}
+                onClick={() => setFilter(f)}
+                className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition ${
+                  on ? "bg-surface-soft font-semibold text-ink" : "font-medium text-ink-muted hover:bg-surface-soft hover:text-ink"
+                }`}
+              >
+                {t(`ag.tab.${f}` as const)}
+                <span className="font-normal text-ink-faint">{counts[f]}</span>
+              </button>
+            );
+          })}
+        </div>
+        <span className="flex-1" />
+        <Link href="/agreements/new" className="btn-primary ml-1 h-8 shrink-0 gap-1.5 px-3 py-0">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {t("tasks.new")}
+        </Link>
+      </div>
+
+      {/* The four numbers, as plain property rows */}
+      <dl className="mt-4 divide-y divide-surface-border border-b border-surface-border md:max-w-[640px]">
+        {[
+          { label: t("ag.stat.active"), value: String(stats.active), note: planSplit, red: false },
+          {
+            label: `${t("ag.stat.visitsIn")} ${fmt({ month: "long" }, `${stats.month}-01`)}`,
+            value: String(stats.visits.done + stats.visits.late + stats.visits.planned),
+            note: stats.visits.late > 0 ? `${stats.visits.late} ${t("ag.overdue")}` : `${stats.visits.done} ${t("ag.done")}`,
+            red: stats.visits.late > 0,
+          },
+          { label: t("ag.stat.warranty"), value: String(stats.warrantyEnding.count), note: warrantyText === "—" ? "" : warrantyText, red: false },
+          {
+            label: t("ag.stat.payments"),
+            value: paymentTotal,
+            note: stats.payments.overdue > 0 ? `${stats.payments.overdue} ${t("ag.overdue")}` : "",
+            red: stats.payments.overdue > 0,
+          },
+        ].map((r) => (
+          <div key={r.label} className="flex items-baseline justify-between gap-3 py-2 text-sm">
+            <dt className="shrink-0 text-ink-muted">{r.label}</dt>
+            <dd className="min-w-0 truncate text-right">
+              <span className="font-semibold tabular-nums text-ink">{r.value}</span>
+              {r.note && (
+                <span
+                  className="ml-2 text-[13px]"
+                  style={{ color: r.red ? "rgb(var(--tone-stuck-ink))" : "rgb(var(--ink-muted))" }}
+                >
+                  {r.note}
+                </span>
+              )}
+            </dd>
+          </div>
         ))}
-      </div>
-
-      {/* Stat cards */}
-      <div className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-4 [&>*]:min-w-0">
-        <StatCard value={stats.active} label={t("ag.stat.active")} sub={planSplit || "—"} />
-        <StatCard
-          value={stats.visits.done + stats.visits.late + stats.visits.planned}
-          label={`${t("ag.stat.visitsIn")} ${fmt({ month: "long" }, `${stats.month}-01`)}`}
-          sub={`${stats.visits.done} ${t("ag.done")} · ${stats.visits.late} ${t("ag.overdue")} · ${stats.visits.planned} ${t("ag.planned")}`}
-          warn={stats.visits.late > 0}
-        />
-        <StatCard
-          value={stats.warrantyEnding.count}
-          label={t("ag.stat.warranty")}
-          sub={warrantyText}
-        />
-        <StatCard
-          value={paymentTotal}
-          label={t("ag.stat.payments")}
-          sub={`${stats.payments.count} ${t("ag.agreementsWord")} · ${stats.payments.overdue} ${t("ag.overdue")}`}
-          warn={stats.payments.overdue > 0}
-        />
-      </div>
+      </dl>
 
       {/* Calendar */}
-      <section className="card mb-5 rounded-[28px] p-4 md:p-6" aria-label={t("ag.title")}>
+      <section className="mt-8" aria-label={t("ag.title")}>
         <div className="mb-3 flex items-center gap-1.5 sm:gap-2">
-          <h2 className="mr-auto min-w-0 truncate text-lg font-medium capitalize tracking-tight text-ink sm:text-xl">{monthTitle}</h2>
+          <h2 className="mr-auto min-w-0 truncate text-lg font-semibold capitalize text-ink">{monthTitle}</h2>
           <button
-            className="btn-ghost shrink-0 !px-3 !py-2 sm:!px-4"
+            className="btn-ghost h-8 shrink-0 px-3 py-0 text-[13px]"
             onClick={() => {
               setMonth(today.slice(0, 7));
               setSelected(today);
@@ -225,14 +247,14 @@ export default function AgreementsDashboard({
             {t("ag.today")}
           </button>
           <button
-            className="icon-btn h-9 w-9 shrink-0 bg-surface-soft text-lg sm:h-10 sm:w-10"
+            className="icon-btn h-9 w-9 shrink-0 text-lg"
             aria-label={t("ag.prevMonth")}
             onClick={() => setMonth((m) => shiftMonth(m, -1))}
           >
             ‹
           </button>
           <button
-            className="icon-btn h-9 w-9 shrink-0 bg-surface-soft text-lg sm:h-10 sm:w-10"
+            className="icon-btn h-9 w-9 shrink-0 text-lg"
             aria-label={t("ag.nextMonth")}
             onClick={() => setMonth((m) => shiftMonth(m, 1))}
           >
@@ -240,11 +262,11 @@ export default function AgreementsDashboard({
           </button>
         </div>
 
-        <div key={month} className="animate-pop grid grid-cols-7 gap-px overflow-hidden rounded-[22px] border border-surface-border bg-surface-border">
+        <div key={month} className="animate-pop grid grid-cols-7 gap-px overflow-hidden rounded-lg border border-surface-border bg-surface-border">
           {weekdays.map((w) => (
             <div
               key={w}
-              className="bg-surface-soft px-2 py-1.5 text-center text-[11px] font-semibold uppercase tracking-wide text-ink-muted"
+              className="bg-surface px-2 py-1.5 text-center text-xs text-ink-muted"
             >
               {w}
             </div>
@@ -261,12 +283,12 @@ export default function AgreementsDashboard({
                 aria-label={`${fmt({ day: "numeric", month: "long" }, cell.date)}, ${list.length}`}
                 className={`flex min-h-[56px] flex-col items-stretch gap-1 p-1.5 text-left transition md:min-h-[104px] ${
                   cell.inMonth ? "bg-surface" : "bg-surface-soft"
-                } ${isSel ? "ring-2 ring-inset ring-ink" : ""} hover:bg-surface-soft`}
+                } ${isSel ? "ring-2 ring-inset ring-brand-600" : ""} hover:bg-surface-soft`}
               >
                 <span
                   className={`flex h-6 w-6 items-center justify-center self-start rounded-full text-xs font-medium ${
                     isToday
-                      ? "bg-ink text-surface"
+                      ? "bg-brand-600 font-semibold text-white"
                       : cell.inMonth
                         ? "text-ink"
                         : "text-ink-faint"
@@ -283,7 +305,8 @@ export default function AgreementsDashboard({
                       href={`/agreements/${c.agreement_id}/edit`}
                       onClick={(e) => e.stopPropagation()}
                       title={c.name}
-                      className={`${c.state === "late" ? "tone-stuck" : CHIP_TONE[c.kind]} flex items-center gap-1.5 truncate rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                      style={tint(c.state === "late" ? "--tone-stuck" : CHIP_TONE[c.kind])}
+                      className={`flex items-center gap-1.5 truncate rounded px-1.5 py-0.5 text-[11px] font-medium ${
                         c.state === "done" ? "line-through opacity-60" : ""
                       }`}
                     >
@@ -305,7 +328,7 @@ export default function AgreementsDashboard({
           })}
         </div>
 
-        <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
+        <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
           <Legend dot={DOT.periodic} label={planName("periodic")} />
           <Legend dot={DOT.annual} label={planName("annual")} />
           <Legend dot={DOT["warranty-ends"]} label={t("ag.legend.warrantyEnds")} />
@@ -314,8 +337,8 @@ export default function AgreementsDashboard({
       </section>
 
       {/* Selected day (phones; the chips carry this on wider screens) */}
-      <section className="card mb-5 p-4 md:hidden" aria-label={formatDate(selected)}>
-        <h2 className="mb-2 text-sm font-semibold capitalize text-ink">
+      <section className="mt-6 md:hidden" aria-label={formatDate(selected)}>
+        <h2 className="mb-1 text-sm font-semibold capitalize text-ink-muted">
           {fmt({ weekday: "long", day: "numeric", month: "long" }, selected)}
         </h2>
         {sel.length === 0 ? (
@@ -330,14 +353,12 @@ export default function AgreementsDashboard({
                 >
                   <span className={`h-2 w-2 shrink-0 rounded-full ${chipDot(c)}`} />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium text-ink">{c.name}</span>
+                    <span className="block truncate text-[15px] font-medium text-ink">{c.name}</span>
                     <span className="block truncate text-xs text-ink-muted">
                       {[c.machine, c.who].filter(Boolean).join(" · ")}
                     </span>
                   </span>
-                  <span
-                    className={`${c.state === "late" ? "tone-stuck" : CHIP_TONE[c.kind]} rounded-full px-2 py-0.5 text-[11px] font-medium`}
-                  >
+                  <span className={PILL} style={tint(c.state === "late" ? "--tone-stuck" : CHIP_TONE[c.kind])}>
                     {c.kind === "warranty-ends"
                       ? t("ag.legend.warrantyEnds")
                       : c.state === "late"
@@ -351,10 +372,10 @@ export default function AgreementsDashboard({
         )}
       </section>
 
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
+      <div className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-x-12 gap-y-8 lg:grid-cols-2">
         {/* Needs attention */}
-        <section className="card order-1 p-4 md:p-5 lg:order-2">
-          <div className="mb-3 flex gap-1 overflow-x-auto border-b border-surface-border" role="tablist">
+        <section className="order-1 lg:order-2">
+          <div className="mb-1 flex gap-1 overflow-x-auto border-b border-surface-border" role="tablist">
             <AttnTab
               on={attnTab === "urgent"}
               onClick={() => setAttnTab("urgent")}
@@ -394,7 +415,7 @@ export default function AgreementsDashboard({
                 return (
                   <li key={p.agreement_id} className="flex items-center gap-3 py-2.5">
                     <Link href={`/agreements/${p.agreement_id}/edit`} className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-medium text-ink">{p.name}</span>
+                      <span className="block truncate text-[15px] font-medium text-ink">{p.name}</span>
                       <span
                         className={`block truncate text-xs ${p.overdueDays != null ? "text-[rgb(var(--tone-stuck-ink))]" : "text-ink-muted"}`}
                       >
@@ -408,7 +429,8 @@ export default function AgreementsDashboard({
                     </Link>
                     <span className="text-right">
                       <span
-                        className={`${p.overdueDays != null ? "tone-stuck" : "tone-neutral"} block rounded-full px-2.5 py-0.5 text-xs font-semibold tabular-nums`}
+                        className={`${PILL} tabular-nums`}
+                        style={tint(p.overdueDays != null ? "--tone-stuck" : "--tone-neutral")}
                       >
                         {money(p.amount, p.currency)}
                       </span>
@@ -428,15 +450,15 @@ export default function AgreementsDashboard({
         </section>
 
         {/* Customers with agreement */}
-        <section className="card order-2 p-4 md:p-5 lg:order-1">
-          <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-ink">
+        <section className="order-2 lg:order-1">
+          <h2 className={`mb-1 flex items-baseline gap-2 ${HEADING}`}>
             {t("ag.customersWith")}
-            <span className="rounded-full bg-surface-soft px-2 py-0.5 text-xs text-ink-muted">
+            <span className="font-normal text-ink-faint">
               {visible.length}
             </span>
             <Link
               href="/agreements/customers"
-              className="ml-auto text-sm font-medium text-brand-600 hover:underline"
+              className="ml-auto text-[13px] font-medium text-ink-muted hover:text-ink"
             >
               {t("ag.viewAll")}
             </Link>
@@ -451,9 +473,9 @@ export default function AgreementsDashboard({
                 return (
                   <Fragment key={a.id}>
                   {newGroup && (
-                    <li className="border-none pb-1 pt-3 text-xs font-semibold uppercase tracking-wider text-ink-muted first:pt-0">
+                    <li className="border-none pb-1 pt-4 text-[13px] font-semibold text-ink first:pt-1">
                       {brandOf(a) || t("customers.noBrand")}
-                      <span className="ml-2 font-normal">
+                      <span className="ml-2 font-normal text-ink-faint">
                         {visible.filter((x) => brandOf(x) === brandOf(a)).length}
                       </span>
                     </li>
@@ -463,11 +485,11 @@ export default function AgreementsDashboard({
                       href={`/agreements/${a.id}/edit`}
                       className="flex min-w-0 flex-1 items-center gap-3 py-2.5 hover:opacity-80"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-soft text-xs font-semibold text-ink-muted">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
                         {initials(a.customer_name)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-sm font-medium text-ink">
+                        <span className="block truncate text-[15px] font-medium text-ink">
                           {a.customer_name}
                         </span>
                         <span className="block truncate text-xs text-ink-muted">
@@ -477,9 +499,7 @@ export default function AgreementsDashboard({
                         </span>
                       </span>
                       <span className="text-right">
-                        <span
-                          className={`${STATUS_TONE[st]} block rounded-full px-2.5 py-0.5 text-[11px] font-medium`}
-                        >
+                        <span className={PILL} style={tint(STATUS_TONE[st])}>
                           {t(`ag.status.${st}` as const)}
                         </span>
                         <span className="mt-0.5 block text-xs tabular-nums text-ink-muted">
@@ -531,17 +551,11 @@ function AttnTab({
       aria-selected={on}
       onClick={onClick}
       className={`-mb-px flex shrink-0 items-center gap-2 whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium transition ${
-        on
-          ? "border-[rgb(var(--tone-stuck))] text-[rgb(var(--tone-stuck-ink))]"
-          : "border-transparent text-ink-muted hover:text-ink"
+        on ? "border-ink font-semibold text-ink" : "border-transparent text-ink-muted hover:text-ink"
       }`}
     >
       {label}
-      <span
-        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold tabular-nums ${
-          on ? "tone-stuck" : "tone-neutral"
-        }`}
-      >
+      <span className="text-[13px] font-normal tabular-nums text-ink-faint">
         {badge}
       </span>
     </button>
@@ -595,7 +609,7 @@ function UrgentRow({
   return (
     <li className="flex items-center gap-3 py-2.5">
       <Link href={`/agreements/${item.agreement_id}/edit`} className="min-w-0 flex-1">
-        <span className="block truncate text-sm font-medium text-ink">{item.name}</span>
+        <span className="block truncate text-[15px] font-medium text-ink">{item.name}</span>
         <span
           className={`block truncate text-xs ${item.red ? "text-[rgb(var(--tone-stuck-ink))]" : "text-ink-muted"}`}
         >
@@ -603,9 +617,7 @@ function UrgentRow({
         </span>
       </Link>
       <span className="text-right">
-        <span
-          className={`${item.red ? "tone-stuck" : "tone-orange"} block rounded-full px-2.5 py-0.5 text-xs font-semibold`}
-        >
+        <span className={PILL} style={tint(item.red ? "--tone-stuck" : "--tone-orange")}>
           {tag}
         </span>
         {item.kind === "visit-late" && item.visit_id && (

@@ -2,7 +2,6 @@
 
 import { Fragment, useMemo, useState } from "react";
 import Link from "next/link";
-import PageTools from "@/components/page-tools";
 import { useT } from "@/lib/i18n/provider";
 import { formatDate } from "@/lib/dates";
 import { formatAmount } from "@/lib/money";
@@ -24,17 +23,18 @@ const money = (n: number, c: string) =>
   `${SYMBOL[c] ?? ""}${formatAmount(n)}${SYMBOL[c] ? "" : ` ${c}`}`;
 
 const PLAN_TONE: Record<AgreementPlan, string> = {
-  periodic: "tone-progress",
-  annual: "tone-purple",
-  warranty: "tone-orange",
+  periodic: "--tone-progress",
+  annual: "--tone-purple",
+  warranty: "--tone-orange",
 };
+const tint = (v: string) => ({ background: `rgb(var(${v}) / 0.16)`, color: `rgb(var(${v}-ink))` });
 const STATUS_TONE: Record<DisplayStatus, string> = {
-  draft: "tone-neutral",
-  active: "tone-done",
-  ended: "tone-neutral",
-  expiring: "tone-orange",
-  overdue: "tone-stuck",
-  unpaid: "tone-stuck",
+  draft: "--tone-neutral",
+  active: "--tone-done",
+  ended: "--tone-neutral",
+  expiring: "--tone-orange",
+  overdue: "--tone-stuck",
+  unpaid: "--tone-stuck",
 };
 const STATUS_ORDER: DisplayStatus[] = [
   "active",
@@ -240,13 +240,12 @@ export default function AgreementsTable({
       </Link>
       <div className="mb-5 mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-[28px]">
+          <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
             {t("ag.customersWith")}
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">{summary}</p>
+          <p className="mt-1 text-[15px] text-ink-muted">{summary}</p>
         </div>
         <div className="flex items-center gap-2">
-          <PageTools />
           <button className="btn-ghost" onClick={exportCsv} disabled={rows.length === 0}>
             {t("ag.export")}
           </button>
@@ -257,25 +256,25 @@ export default function AgreementsTable({
       </div>
 
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <div className="seg max-w-full overflow-x-auto" role="tablist">
+        <div className="no-scrollbar flex max-w-full items-center gap-0.5 overflow-x-auto" role="tablist">
           {tabs.map((x) => (
             <button
               key={x.id}
               role="tab"
               aria-selected={tab === x.id}
-              className={`seg-btn whitespace-nowrap ${tab === x.id ? "seg-btn-on" : ""}`}
+              className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition ${tab === x.id ? "bg-surface-soft font-semibold text-ink" : "font-medium text-ink-muted hover:bg-surface-soft hover:text-ink"}`}
               onClick={() => {
                 setTab(x.id);
                 setStatus("all");
               }}
             >
               {x.label}
-              <span className="text-xs text-ink-faint">{x.count}</span>
+              <span className="font-normal text-ink-faint">{x.count}</span>
             </button>
           ))}
         </div>
         <input
-          className="input w-full sm:ml-auto sm:w-72"
+          className="h-10 w-full rounded-md bg-surface-soft px-3 text-sm text-ink placeholder:text-ink-faint focus:outline-none focus:ring-2 focus:ring-brand-600/30 sm:ml-auto sm:w-72"
           placeholder={t("ag.cust.search")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -287,10 +286,10 @@ export default function AgreementsTable({
           <button
             key={s}
             onClick={() => setStatus(s)}
-            className={`rounded-full border px-3 py-1 text-sm transition ${
+            className={`rounded-md px-2.5 py-1 text-[13px] transition ${
               status === s
-                ? "border-brand-400 bg-surface-soft text-ink"
-                : "border-surface-border text-ink-muted hover:bg-surface-soft"
+                ? "bg-surface-soft font-semibold text-ink"
+                : "text-ink-muted hover:bg-surface-soft hover:text-ink"
             }`}
           >
             {s === "all" ? t("ag.allStatuses") : t(`ag.status.${s}` as const)} · {n}
@@ -299,16 +298,16 @@ export default function AgreementsTable({
       </div>
 
       {rows.length === 0 ? (
-        <p className="card p-6 text-sm text-ink-muted">{t("ag.noMatch")}</p>
+        <p className="py-6 text-sm text-ink-muted">{t("ag.noMatch")}</p>
       ) : (
         <>
           {/* Desktop table */}
-          <div className="card hidden overflow-x-auto lg:block">
+          <div className="hidden overflow-x-auto border-y border-surface-border lg:block">
             <table className="w-full min-w-[980px] text-sm">
               <thead>
-                <tr className="border-b border-surface-border text-left text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <tr className="border-b border-surface-border text-left text-[13px] font-normal text-ink-muted">
                   {COLUMNS.map((c) => (
-                    <th key={c} className="px-4 py-3">
+                    <th key={c} className="px-3 py-2 font-normal">
                       {t(`ag.col.${c}` as const)}
                     </th>
                   ))}
@@ -324,11 +323,11 @@ export default function AgreementsTable({
                     <Fragment key={a.id}>
                     {startsGroup(i) && (
                       <tr>
-                        <td colSpan={COLUMNS.length + 1} className="bg-surface-soft/60 px-4 py-2">
-                          <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                        <td colSpan={COLUMNS.length + 1} className="px-3 pb-1.5 pt-5">
+                          <span className="text-[13px] font-semibold text-ink">
                             {heading(a)}
                           </span>
-                          <span className="ml-2 rounded-full bg-surface px-2 py-px text-[11px] font-semibold text-ink-muted">
+                          <span className="ml-2 text-[13px] text-ink-faint">
                             {brandCounts.get(brandOf(a))}
                           </span>
                         </td>
@@ -337,7 +336,7 @@ export default function AgreementsTable({
                     <tr className="hover:bg-surface-soft">
                       <td className="px-4 py-3">
                         <Link href={`/agreements/${a.id}/edit`} className="flex items-center gap-3">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-soft text-xs font-semibold text-ink-muted">
+                          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
                             {initials(a.customer_name)}
                           </span>
                           <span>
@@ -358,7 +357,7 @@ export default function AgreementsTable({
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`${PLAN_TONE[a.plan]} rounded-full px-2.5 py-0.5 text-xs font-medium`}
+                          className="rounded px-2 py-0.5 text-xs font-medium" style={tint(PLAN_TONE[a.plan])}
                         >
                           {planName(a.plan)}
                         </span>
@@ -397,7 +396,7 @@ export default function AgreementsTable({
                       </td>
                       <td className="px-4 py-3">
                         <span
-                          className={`${STATUS_TONE[st]} rounded-full px-2.5 py-0.5 text-xs font-medium`}
+                          className="rounded px-2 py-0.5 text-xs font-medium" style={tint(STATUS_TONE[st])}
                         >
                           {t(`ag.status.${st}` as const)}
                         </span>
@@ -414,7 +413,7 @@ export default function AgreementsTable({
           </div>
 
           {/* Phones: one card per agreement */}
-          <ul className="space-y-3 lg:hidden">
+          <ul className="lg:hidden">
             {rows.map((a, i) => {
               const st = displayStatus(a);
               const nx = nextCell(a);
@@ -422,14 +421,14 @@ export default function AgreementsTable({
               return (
                 <Fragment key={a.id}>
                 {startsGroup(i) && (
-                  <li className="list-none px-1.5 pt-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    {heading(a)} · {brandCounts.get(brandOf(a))}
+                  <li className="list-none pb-1 pt-5 text-[13px] font-semibold text-ink first:pt-1">
+                    {heading(a)} <span className="ml-1 font-normal text-ink-faint">{brandCounts.get(brandOf(a))}</span>
                   </li>
                 )}
-                <li className="card">
-                  <Link href={`/agreements/${a.id}/edit`} className="block p-4 pb-2">
+                <li className="border-b border-surface-border">
+                  <Link href={`/agreements/${a.id}/edit`} className="block py-3">
                     <span className="flex items-start gap-3">
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-soft text-xs font-semibold text-ink-muted">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
                         {initials(a.customer_name)}
                       </span>
                       <span className="min-w-0 flex-1">
@@ -441,14 +440,14 @@ export default function AgreementsTable({
                         </span>
                       </span>
                       <span
-                        className={`${STATUS_TONE[st]} rounded-full px-2.5 py-0.5 text-[11px] font-medium`}
+                        className="rounded px-2 py-0.5 text-xs font-medium" style={tint(STATUS_TONE[st])}
                       >
                         {t(`ag.status.${st}` as const)}
                       </span>
                     </span>
                     <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs">
                       <span
-                        className={`${PLAN_TONE[a.plan]} rounded-full px-2 py-0.5 font-medium`}
+                        className="rounded px-2 py-0.5 font-medium" style={tint(PLAN_TONE[a.plan])}
                       >
                         {planName(a.plan)}
                       </span>
@@ -472,7 +471,7 @@ export default function AgreementsTable({
                       />
                     </span>
                   </Link>
-                  <div className="flex justify-end border-t border-surface-border px-2 py-1">
+                  <div className="-mt-1 flex justify-end pb-1">
                     <RowActions id={a.id} />
                   </div>
                 </li>

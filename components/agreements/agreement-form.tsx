@@ -369,15 +369,15 @@ export default function AgreementForm({
 
       <div className="mb-5 mt-2 flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-[28px]">
+          <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
             {mode === "new" ? t("ag.new") : t("ag.editTitle")}
             {mode === "draft" && (
-              <span className="tone-neutral ml-3 rounded-full px-2.5 py-0.5 align-middle text-xs font-medium">
+              <span className="ml-3 rounded bg-surface-soft px-2 py-0.5 align-middle text-xs font-medium text-ink-muted">
                 {t("ag.draft")}
               </span>
             )}
           </h1>
-          <p className="mt-1 text-sm text-ink-muted">{t("ag.newSubtitle")}</p>
+          <p className="mt-1 text-[15px] text-ink-muted">{t("ag.newSubtitle")}</p>
         </div>
         <div className="hidden items-center gap-2 md:flex">
           {initial && <DownloadAgreementPdf id={initial.id} />}
@@ -440,9 +440,9 @@ export default function AgreementForm({
                     return (
                       <div
                         key={m.id}
-                        className={`rounded-xl border px-3.5 py-3 transition ${
+                        className={`rounded-lg border px-3.5 py-3 transition ${
                           on
-                            ? "border-brand-400 bg-surface-soft"
+                            ? "border-brand-600 bg-brand-600/[0.06]"
                             : "border-surface-border bg-surface"
                         }`}
                       >
@@ -501,9 +501,9 @@ export default function AgreementForm({
                   key={p}
                   type="button"
                   onClick={() => pickPlan(p)}
-                  className={`rounded-xl border px-3.5 py-3 text-left transition ${
+                  className={`rounded-lg border px-3.5 py-3 text-left transition ${
                     plan === p
-                      ? "border-brand-400 bg-surface-soft ring-2 ring-brand-100"
+                      ? "border-brand-600 bg-brand-600/[0.06]"
                       : "border-surface-border bg-surface hover:bg-surface-soft"
                   }`}
                 >
@@ -549,7 +549,7 @@ export default function AgreementForm({
                 </div>
                 {!live && (
                   <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <span className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                    <span className="text-[13px] text-ink-muted">
                       {t("ag.quickPick")}
                     </span>
                     {PRESETS.map((n) => (
@@ -559,7 +559,7 @@ export default function AgreementForm({
                         onClick={() => setPerYear(n)}
                         className={`rounded-full border px-3 py-1 text-sm transition ${
                           perYear === n
-                            ? "border-brand-400 bg-surface-soft text-ink"
+                            ? "border-brand-600 bg-brand-600/[0.06] text-ink"
                             : "border-surface-border text-ink-muted hover:bg-surface-soft"
                         }`}
                       >
@@ -694,7 +694,7 @@ export default function AgreementForm({
                       onClick={() => toggleTech(p.id)}
                       className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition ${
                         on
-                          ? "border-brand-400 bg-surface-soft text-ink"
+                          ? "border-brand-600 bg-brand-600/[0.06] text-ink"
                           : "border-surface-border text-ink-muted hover:bg-surface-soft"
                       }`}
                     >
@@ -818,7 +818,7 @@ export default function AgreementForm({
             <div className="mt-4">
               <label className="label">{t("ag.contract")}</label>
               {contractPath && !contractFile && (
-                <div className="mb-2 flex items-center gap-3 rounded-xl bg-surface-soft px-3.5 py-2.5 text-sm">
+                <div className="mb-2 flex items-center gap-3 rounded-md bg-surface-soft px-3.5 py-2.5 text-sm">
                   <span className="min-w-0 flex-1 truncate text-ink">
                     {contractPath.split("/").pop()?.replace(/^\d+-/, "")}
                   </span>
@@ -867,8 +867,8 @@ export default function AgreementForm({
 
         {/* Summary */}
         <aside className="lg:sticky lg:top-4 lg:self-start">
-          <div className="card p-5">
-            <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-muted">
+          <div className="rounded-lg border border-surface-border p-5">
+            <h2 className="text-sm font-semibold text-ink-muted">
               {t("ag.summary")}
             </h2>
             <p className="mt-3 text-base font-semibold text-ink">
@@ -889,7 +889,7 @@ export default function AgreementForm({
 
             {!isWarranty && (
               <div className="mt-4">
-                <p className="text-xs font-semibold uppercase tracking-wide text-ink-muted">
+                <p className="text-sm font-semibold text-ink-muted">
                   {t("ag.plannedVisits")} ({restructured ? doneVisits.length + newDates.length : live ? initial!.visits.length : dates.length})
                 </p>
                 <ul className="mt-2 space-y-1">
@@ -961,9 +961,9 @@ function Section({
   children: React.ReactNode;
 }) {
   return (
-    <section className="card p-5">
+    <section className="rounded-lg border border-surface-border p-5">
       <h2 className="mb-4 flex items-center gap-2.5 text-base font-semibold text-ink">
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-ink text-xs font-semibold text-surface">
+        <span className="flex h-6 w-6 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
           {n}
         </span>
         {title}
@@ -990,7 +990,7 @@ function VisitDate({
 }) {
   const t = useT();
   return (
-    <div className="flex items-center gap-3 rounded-xl border border-surface-border bg-surface px-3 py-2">
+    <div className="flex items-center gap-3 rounded-md border border-surface-border bg-surface px-3 py-2">
       <span className="w-20 shrink-0 text-sm text-ink-muted">
         {label} {n}
       </span>
