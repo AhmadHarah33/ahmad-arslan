@@ -37,9 +37,6 @@ import { canEditTask, isManager } from "@/lib/permissions";
 import { moveTask } from "@/app/(app)/tasks/actions";
 import type { FieldDefinition } from "@/lib/customFields";
 import { Avatar } from "@/components/avatar";
-import PageTools from "@/components/page-tools";
-import TaskStatCards from "./stat-cards";
-import Fab from "@/components/fab";
 import TaskModal from "./task-modal";
 import { toastErr } from "@/lib/toast";
 
@@ -153,6 +150,7 @@ export default function TasksBoard({
   const [tasks, setTasks] = useState<Task[]>(initialTasks);
   const [view, setViewState] = useState<"board" | "list">("board");
   const [query, setQuery] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
   const [filter, setFilterState] = useState<TaskFilter>(() =>
     LINK_FILTERS.includes(initialFilter as TaskFilter) ? (initialFilter as TaskFilter) : "all"
   );
@@ -446,9 +444,6 @@ export default function TasksBoard({
     () => tasks.filter((tk) => tk.assignees.some((a) => a.id === profile.id)),
     [tasks, profile.id]
   );
-  const mineOpen = mineTasks.filter((tk) => tk.status !== "done").length;
-  const mineHigh = mineTasks.filter((tk) => tk.status !== "done" && tk.priority === "high").length;
-  const stuckSub = counts.stuck > 0 ? tasks.find((tk) => tk.status === "stuck")?.title ?? "" : "";
 
   const openByPerson = useMemo(() => {
     const m = new Map<string, number>();
@@ -464,8 +459,8 @@ export default function TasksBoard({
   }, [tasks, engineers]);
 
   const filterChips: { id: TaskFilter; label: string }[] = [
-    { id: "all", label: t("tasks.filterAll") },
-    { id: "mine", label: t("tasks.filterMine") },
+    { id: "mine", label: t("tasks.mine") },
+    { id: "all", label: t("tasks.everyone") },
   ];
   // A filter that came from a Home card and has no chip of its own.
   const linkLabel: Partial<Record<TaskFilter, string>> = {
@@ -484,117 +479,112 @@ export default function TasksBoard({
 
   return (
     <div className="flex flex-col gap-4">
-      {olderDoneHidden > 0 && (
-        <p className="text-xs text-ink-muted">
-          {t("tasks.olderHidden").replace("{n}", String(olderDoneHidden)).replace("{d}", String(doneWindowDays))}{" "}
-          <a href="/tasks?all=1" className="font-semibold text-brand-600">
-            {t("tasks.showAllDone")}
-          </a>
-        </p>
-      )}
 
-      {/* Header: title · view tabs · search · create */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">
-            {t("nav.tasks")}
-          </h1>
-          <span className="text-[13px] text-ink-muted">
-            {total} {t("tasks.subtitle")}
-          </span>
+      {/* Header: a plain title and one line about the board. */}
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
+          {t("nav.tasks")}
+        </h1>
+        <p className="mt-1 text-[15px] text-ink-muted">
+          {total} {t("tasks.subtitle")}
+        </p>
+      </div>
+
+      {/* Toolbar under the title, Notion style: whose tasks on the left; view,
+          search and the one blue "New" button on the right. */}
+      <div className="-mt-1 flex items-center gap-1 border-b border-surface-border pb-2">
+        <div role="tablist" aria-label={t("tasks.whose")} className="no-scrollbar flex min-w-0 items-center gap-0.5 overflow-x-auto">
+          {extraChip && (
+            <button
+              type="button"
+              role="tab"
+              aria-selected
+              onClick={() => setFilter("all")}
+              className="flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md bg-surface-soft px-2.5 text-[13px] font-semibold text-ink"
+            >
+              {extraChip}
+              <span className="font-normal text-ink-faint">{visible.length} ✕</span>
+            </button>
+          )}
+          {filterChips.map((f) => {
+            const on = filter === f.id;
+            return (
+              <button
+                key={f.id}
+                role="tab"
+                aria-selected={on}
+                onClick={() => setFilter(f.id)}
+                className={`flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[13px] transition ${
+                  on ? "bg-surface-soft font-semibold text-ink" : "font-medium text-ink-muted hover:bg-surface-soft hover:text-ink"
+                }`}
+              >
+                {f.label}
+                <span className="hidden font-normal text-ink-faint sm:inline">{f.id === "all" ? total : mineTasks.length}</span>
+              </button>
+            );
+          })}
         </div>
 
-        <div role="tablist" className="flex gap-[3px] rounded-full bg-surface p-1">
+        <span className="flex-1" />
+
+        <div role="tablist" aria-label={t("tasks.view")} className="flex shrink-0 items-center">
           {(["board", "list"] as const).map((v) => (
             <button
               key={v}
               role="tab"
               aria-selected={view === v}
+              aria-label={t(v === "board" ? "task.viewBoard" : "task.viewList")}
+              title={t(v === "board" ? "task.viewBoard" : "task.viewList")}
               onClick={() => setView(v)}
-              className={`flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[13px] transition ${
-                view === v
-                  ? "bg-ink font-semibold text-surface"
-                  : "font-medium text-ink-muted hover:text-ink"
+              className={`flex h-9 w-9 items-center justify-center rounded-md transition ${
+                view === v ? "bg-surface-soft text-ink" : "text-ink-muted hover:bg-surface-soft hover:text-ink"
               }`}
             >
-              {v === "board" ? <BoardIcon className="h-4 w-4" /> : <ListIcon className="h-4 w-4" />}
-              {t(v === "board" ? "task.viewBoard" : "task.viewList")}
+              {v === "board" ? <BoardIcon className="h-[18px] w-[18px]" /> : <ListIcon className="h-[18px] w-[18px]" />}
             </button>
           ))}
         </div>
-
-        <label className="order-last flex h-11 w-full items-center gap-2 rounded-full bg-surface px-4 text-[13px] text-ink-faint sm:order-none sm:w-auto">
-          <SearchIcon className="h-4 w-4 shrink-0" />
-          <input
-            type="search"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={t("tasks.search")}
-            aria-label={t("tasks.search")}
-            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-faint sm:w-44 sm:flex-none"
-          />
-        </label>
-
-        <PageTools />
-
         <button
-          className="hidden h-11 items-center gap-2 rounded-full bg-ink px-5 text-sm font-semibold text-surface transition hover:opacity-90 active:scale-95 md:inline-flex"
-          onClick={() => openNew()}
+          type="button"
+          onClick={() => setSearchOpen((o) => !o || query !== "")}
+          aria-label={t("tasks.search")}
+          aria-expanded={searchOpen}
+          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-md transition ${
+            searchOpen ? "bg-surface-soft text-ink" : "text-ink-muted hover:bg-surface-soft hover:text-ink"
+          }`}
         >
-          <PlusIcon className="h-4 w-4" />
-          {t("task.create")}
+          <SearchIcon className="h-[18px] w-[18px]" />
+        </button>
+        <button
+          type="button"
+          onClick={() => openNew()}
+          className="btn-primary ml-1 h-8 shrink-0 gap-1.5 px-3 py-0"
+        >
+          <PlusIcon className="h-3.5 w-3.5" />
+          {t("tasks.new")}
         </button>
       </div>
 
-      <Fab onClick={() => openNew()} label={t("task.create")} />
-
-      {/* Stat cards: each one is also a filter. Desktop only: on a phone they
-          pushed the tasks two screens down; the chips below carry the same
-          filters there. */}
-      <div className="hidden md:block">
-      <TaskStatCards
-        counts={counts}
-        total={total}
-        pct={pct}
-        engineers={engineers}
-        mineOpen={mineOpen}
-        mineHigh={mineHigh}
-        stuckSub={stuckSub}
-        filter={filter}
-        onFilter={(f) => setFilter(f)}
-      />
-      </div>
-
-      {/* Filters */}
-      <div role="tablist" className="seg max-w-full self-start overflow-x-auto">
-        {extraChip && (
-          <button
-            type="button"
-            role="tab"
-            aria-selected
-            onClick={() => setFilter("all")}
-            className="seg-btn seg-btn-on whitespace-nowrap"
-          >
-            {extraChip}
-            <span className="text-xs font-normal text-ink-faint">{visible.length} ✕</span>
-          </button>
-        )}
-        {filterChips.map((f) => {
-          const n = f.id === "all" ? total : mineTasks.length;
-          return (
-            <button
-              key={f.id}
-              role="tab"
-              aria-selected={filter === f.id}
-              onClick={() => setFilter(f.id)}
-              className={`seg-btn whitespace-nowrap ${filter === f.id ? "seg-btn-on" : ""}`}
-            >
-              {f.label}
-              <span className="text-xs font-normal text-ink-faint">{n}</span>
-            </button>
-          );
-        })}
-      </div>
+      {searchOpen && (
+        <label className="-mt-2 flex h-10 items-center gap-2 rounded-md bg-surface-soft px-3 text-sm text-ink-faint">
+          <SearchIcon className="h-4 w-4 shrink-0" />
+          <input
+            type="search"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                setQuery("");
+                setSearchOpen(false);
+              }
+            }}
+            placeholder={t("tasks.search")}
+            aria-label={t("tasks.search")}
+            className="min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-ink-faint"
+          />
+        </label>
+      )}
 
       {view === "board" ? (
         <>
@@ -617,11 +607,11 @@ export default function TasksBoard({
               onDragCancel={onDragCancel}
             >
               <div className="no-scrollbar -mx-4 overflow-x-auto px-4 md:mx-0 md:px-0">
-                <div className="snap-x flex items-start gap-3 md:grid md:min-w-[1180px] md:grid-cols-5">
+                <div className="snap-x flex items-start gap-3 md:grid md:min-w-[1060px] md:grid-cols-5">
                   {TASK_STATUSES.map((col) => (
                     <div
                       key={col.key}
-                      className="w-[82vw] max-w-xs shrink-0 snap-start md:w-auto md:max-w-none"
+                      className="w-[300px] max-w-[82vw] shrink-0 snap-start md:w-auto md:max-w-none"
                     >
                     <Column
                       status={col.key}
@@ -671,6 +661,15 @@ export default function TasksBoard({
           onOpen={(task) => setModal({ open: true, task, status: task.status })}
           labelFor={(s) => t(statusKey(s))}
         />
+      )}
+
+      {olderDoneHidden > 0 && (
+        <p className="text-[13px] text-ink-muted">
+          {t("tasks.olderHidden").replace("{n}", String(olderDoneHidden)).replace("{d}", String(doneWindowDays))}{" "}
+          <a href="/tasks?all=1" className="font-semibold text-brand-600">
+            {t("tasks.showAllDone")}
+          </a>
+        </p>
       )}
 
       {actionSheet && (
@@ -739,19 +738,16 @@ type CardExtras = {
 // so an unlimited column would push every other column's cards off screen.
 const COLUMN_LIMIT = 8;
 
-const PRIORITY_VAR: Record<Task["priority"], string> = {
-  low: "--tone-done",
-  medium: "--tone-warn",
-  high: "--tone-stuck",
-};
-
-// Soft tinted pill. Built from the --tone tokens so it follows dark mode.
+// Only High is worth a label on a card; Medium and Low are the normal case
+// and would just be noise in every row. Built from the --tone tokens so it
+// follows dark mode.
 function PriorityPill({ priority }: { priority: Task["priority"] }) {
   const t = useT();
+  if (priority !== "high") return null;
   return (
     <span
-      className="shrink-0 text-xs font-semibold"
-      style={{ color: `rgb(var(${PRIORITY_VAR[priority]}-ink))` }}
+      className="shrink-0 rounded px-1.5 py-px text-xs font-medium"
+      style={{ background: "rgb(var(--tone-stuck) / 0.14)", color: "rgb(var(--tone-stuck-ink))" }}
     >
       {t(priorityKey(priority))}
     </span>
@@ -803,27 +799,26 @@ function Column({
       aria-label={label}
       ref={setNodeRef}
       style={{
-        background: isOver ? `rgb(var(${tint}) / 0.1)` : "transparent",
-        borderColor: isOver ? `rgb(var(${tint}) / 0.45)` : "rgb(var(--ink) / 0.12)",
+        background: isOver ? `rgb(var(${tint}) / 0.12)` : "var(--col-bg)",
+        boxShadow: isOver ? `inset 0 0 0 1.5px rgb(var(${tint}) / 0.45)` : "none",
       }}
       // Only background transitions — never `transform` — so it can't fight the
       // drag transform dnd-kit applies to the cards inside.
-      className="flex min-h-[160px] flex-col gap-2 rounded-[24px] border-[1.5px] p-2.5 transition-[background-color,border-color] duration-150"
+      className="flex min-h-[160px] flex-col gap-2 rounded-[10px] p-2 transition-[background-color,box-shadow] duration-150"
     >
-      <div className="flex items-center gap-2 px-1.5 pb-1.5 pt-1">
+      <div className="flex h-8 items-center gap-2 px-0.5">
         <span
-          className="h-[9px] w-[9px] rounded-full"
-          style={{ background: `rgb(var(${tint}))` }}
-        />
-        <span className="flex-1 truncate text-[13px] font-semibold text-ink">{label}</span>
-        <span className="rounded-full bg-surface px-2 py-px text-xs font-semibold text-ink-muted">
-          {tasks.length}
+          className="truncate rounded px-2 py-0.5 text-xs font-medium"
+          style={{ background: `rgb(var(${tint}) / 0.16)`, color: `rgb(var(${tint}-ink))` }}
+        >
+          {label}
         </span>
+        <span className="flex-1 text-[13px] tabular-nums text-ink-faint">{tasks.length}</span>
         {canCreateHere && (
           <button
             onClick={onNew}
             aria-label={`New task in ${label}`}
-            className="flex h-[30px] w-[30px] items-center justify-center rounded-[9px] text-ink-muted transition hover:bg-surface hover:text-ink"
+            className="flex h-8 w-8 items-center justify-center rounded-md text-ink-muted transition hover:bg-[rgb(var(--ink)/0.06)] hover:text-ink"
           >
             <PlusIcon className="h-[15px] w-[15px]" />
           </button>
@@ -846,7 +841,7 @@ function Column({
       {tasks.length === 0 && (
         <button
           onClick={canCreateHere ? onNew : undefined}
-          className="rounded-[14px] border-[1.5px] border-dashed border-surface-border px-5 py-5 text-center text-xs text-ink-muted transition hover:border-ink-faint"
+          className="rounded-md px-2 py-2 text-left text-sm text-ink-faint transition hover:bg-[rgb(var(--ink)/0.06)] hover:text-ink"
         >
           {canCreateHere ? t("task.addToColumn") : t("tasks.emptyColumn")}
         </button>
@@ -855,7 +850,7 @@ function Column({
       {hidden > 0 && (
         <button
           onClick={onExpand}
-          className="py-2 text-center text-xs font-semibold text-brand-600"
+          className="rounded-md px-2 py-2 text-left text-sm text-ink-muted transition hover:bg-[rgb(var(--ink)/0.06)] hover:text-ink"
         >
           {t("tasks.showMore")} ({hidden})
         </button>
@@ -942,13 +937,13 @@ function CardBody({
 
   return (
     <article
-      className={`relative flex flex-col gap-3 border border-[rgb(var(--ink)/0.07)] bg-surface shadow-card transition-[box-shadow,transform] ${
-        roomy ? "rounded-[22px] p-4" : "rounded-[18px] p-3.5"
-      } ${lifted ? "shadow-pop" : "hover:-translate-y-px hover:shadow-pop"} ${isDone && !lifted ? "opacity-80" : ""}`}
+      className={`board-card relative flex flex-col gap-2.5 rounded-lg border border-surface-border bg-surface transition-[box-shadow,background-color] ${
+        roomy ? "p-3.5" : "p-3"
+      } ${lifted ? "shadow-pop" : "hover:shadow-card"} ${isDone && !lifted ? "opacity-80" : ""}`}
     >
       <div className="flex items-start gap-2">
         <p
-          className={`line-clamp-2 flex-1 font-semibold leading-snug text-ink ${
+          className={`line-clamp-2 flex-1 font-medium leading-snug text-ink ${
             roomy ? "text-[15px]" : "text-sm"
           }`}
         >
@@ -979,7 +974,7 @@ function CardBody({
       </div>
 
       <div className="flex items-center justify-between gap-2">
-        <Assignees people={task.assignees} size={roomy ? 28 : 26} />
+        <Assignees people={task.assignees} size={roomy ? 24 : 22} />
         <PriorityPill priority={task.priority} />
       </div>
 

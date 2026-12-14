@@ -1,5 +1,6 @@
 "use client";
 
+import { IconPencil } from "@tabler/icons-react";
 import { useMemo, useRef, useState } from "react";
 import { CURRENCY_SYMBOLS, STATUS_VAR, TASK_CURRENCIES, TASK_PRIORITIES, TASK_STATUSES } from "@/lib/types";
 import type { ServiceReport } from "@/lib/reports";
@@ -284,7 +285,6 @@ export default function TaskModal({
 
   // Phone only: the machine / parts / cost half of the form folds away.
   const [more, setMore] = useState(false);
-  const customerLabel = customers.find((c) => c.id === customerId)?.name ?? "";
   const modelLabel = models.find((m) => m.id === modelId)?.name ?? "";
   const brandLabel = companies.find((c) => c.id === companyId)?.name ?? "";
   const machineLine =
@@ -358,7 +358,7 @@ export default function TaskModal({
       <span className="pb-3 text-lg text-ink-faint">=</span>
       <div className="flex flex-col gap-1">
         <span className="text-[11px] text-ink-muted">{t("task.total")}</span>
-        <div className="flex h-12 min-w-[110px] items-center rounded-[14px] bg-brand-800 px-4 text-lg font-bold text-white">
+        <div className="flex h-12 min-w-[110px] items-center rounded-md bg-surface-soft px-4 text-lg font-bold text-ink">
           {totalText || "—"}
         </div>
       </div>
@@ -385,14 +385,14 @@ export default function TaskModal({
       )}
       <div className="ml-auto flex gap-2">
         <button
-          className="h-12 rounded-[14px] bg-surface-soft px-[18px] text-sm font-semibold text-ink transition hover:opacity-80 disabled:opacity-50"
+          className="btn-ghost h-11"
           onClick={onClose}
           disabled={saving}
         >
           {createdTask ? t("task.done") : t("common.cancel")}
         </button>
         <button
-          className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90 disabled:opacity-50"
+          className="btn-primary h-11 px-5"
           onClick={save}
           disabled={saving}
         >
@@ -438,43 +438,6 @@ export default function TaskModal({
       <div className="flex flex-col gap-4 bg-[rgb(var(--canvas))] p-4 md:flex-row md:gap-0 md:bg-transparent md:p-0">
         {/* ---- Main column ---- */}
         <div className="contents md:flex md:min-w-0 md:flex-[2_1_0] md:flex-col md:gap-5 md:px-6 md:py-5">
-          {/* Phone: live preview of the task being written */}
-          <section
-            aria-label="Preview"
-            className="order-1 flex flex-col gap-2.5 rounded-[20px] bg-brand-800 p-4 text-white md:hidden"
-          >
-            <div className="flex items-center gap-2 text-[11px]">
-              <span className="rounded-full bg-white/15 px-2.5 py-[3px] font-semibold">
-                {t(statusKey(status))}
-              </span>
-              <span className="text-brand-200">{dueDate || t("task.noDue")}</span>
-              <span className="flex-1" />
-              <span className="flex items-center gap-1.5 text-brand-200">
-                <span
-                  className="h-1.5 w-1.5 rounded-full"
-                  style={{ background: `rgb(var(${PRIORITY_VAR[priority]}))` }}
-                />
-                {t(priorityKey(priority))}
-              </span>
-            </div>
-            <span
-              className={`text-[15px] font-semibold leading-snug ${title.trim() ? "" : "text-white/45"}`}
-            >
-              {title.trim() || t("task.untitled")}
-            </span>
-            <div className="flex items-center gap-2 text-[11px] text-brand-200">
-              <span className="flex">
-                {assignees.slice(0, 4).map((a) => (
-                  <span key={a.id} className="-mr-1.5 rounded-full ring-2 ring-brand-800">
-                    <Avatar id={a.id} name={a.full_name || a.first_name} size={24} solid />
-                  </span>
-                ))}
-              </span>
-              <span className="flex-1 truncate pl-2">{customerLabel || t("task.noCustomer")}</span>
-              {totalText && <span className="text-[13px] font-semibold text-white">{totalText}</span>}
-            </div>
-          </section>
-
           <div className="order-2">
             <label className="label" htmlFor="task-title">
               {t("task.title")} <span className="text-[rgb(var(--tone-stuck-ink))]">*</span>
@@ -955,7 +918,7 @@ function AssigneeSection({
           <span
             key={e.id}
             className={`inline-flex items-center rounded-full border-[1.5px] transition ${
-              on ? "border-brand-800 bg-brand-50" : "border-surface-border bg-surface"
+              on ? "border-brand-600 bg-brand-600/10" : "border-surface-border bg-surface"
             }`}
           >
             <button
@@ -1078,12 +1041,22 @@ function TaskView({
         ? { label: t("taskView.markDone"), to: "done" as TaskStatus }
         : null;
 
+  // Notion-style property rows: grey label on the left, value on the right.
   const row = (label: string, value: React.ReactNode) => (
-    <div className="flex items-start gap-3 py-2.5">
-      <span className="w-24 shrink-0 text-xs font-medium text-ink-muted">{label}</span>
+    <div className="flex min-h-[36px] items-center gap-3 py-1">
+      <span className="w-[112px] shrink-0 text-sm text-ink-muted">{label}</span>
       <span className="min-w-0 flex-1 text-sm text-ink">{value}</span>
     </div>
   );
+  const pill = (label: string, tone: string) => (
+    <span
+      className="inline-block rounded px-2 py-0.5 text-[13px] font-medium"
+      style={{ background: `rgb(var(${tone}) / 0.16)`, color: `rgb(var(${tone}-ink))` }}
+    >
+      {label}
+    </span>
+  );
+  const heading = "mb-1.5 text-sm font-semibold text-ink-muted";
 
   return (
     <Modal
@@ -1093,12 +1066,9 @@ function TaskView({
       footer={
         <div className="flex items-center gap-2">
           {editable && (
-            <button
-              type="button"
-              className="h-12 rounded-[14px] bg-surface-soft px-4 text-sm font-semibold text-ink transition hover:opacity-80"
-              onClick={onEdit}
-            >
-              ✎ {t("common.edit")}
+            <button type="button" className="btn-ghost h-11 px-4" onClick={onEdit}>
+              <IconPencil className="h-4 w-4" stroke={1.9} />
+              {t("common.edit")}
             </button>
           )}
           <span className="flex-1" />
@@ -1106,7 +1076,7 @@ function TaskView({
             <button
               type="button"
               disabled={busy}
-              className="h-12 rounded-[14px] bg-ink px-6 text-sm font-semibold text-surface transition hover:opacity-90 disabled:opacity-50"
+              className="btn-primary h-11 px-5"
               onClick={() => (primary.to === "done" ? markDone() : setStatusTo(primary.to))}
             >
               {busy ? t("common.saving") : primary.label}
@@ -1115,55 +1085,52 @@ function TaskView({
         </div>
       }
     >
-      <div className="flex flex-col gap-4 bg-[rgb(var(--canvas))] p-4 md:p-6">
-        {/* Header */}
-        <section className="flex flex-col gap-2.5 rounded-[20px] bg-brand-800 p-4 text-white">
-          <div className="flex flex-wrap items-center gap-2 text-[11px]">
-            <span className="flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-[3px] font-semibold">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${STATUS_VAR[task.status]}))` }} />
-              {t(statusKey(task.status))}
-            </span>
-            <span className="text-brand-200">{task.due_date ? formatDate(task.due_date) : t("task.noDue")}</span>
-            <span className="flex-1" />
-            <span className="flex items-center gap-1.5 text-brand-200">
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: `rgb(var(${PRIORITY_VAR[task.priority]}))` }} />
-              {t(priorityKey(task.priority))}
-            </span>
-          </div>
-          <h2 className="text-lg font-semibold leading-snug">{task.title || t("task.untitled")}</h2>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-brand-200">
-            <span className="flex">
-              {task.assignees.slice(0, 5).map((a) => (
-                <span key={a.id} className="-mr-1.5 rounded-full ring-2 ring-brand-800">
-                  <Avatar id={a.id} name={a.full_name || a.first_name} size={24} solid />
+      <div className="mx-auto flex w-full max-w-[720px] flex-col gap-7 px-5 pb-6 pt-6 md:px-10 md:pt-8">
+        <div>
+          <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-[32px]">
+            {task.title || t("task.untitled")}
+          </h1>
+
+          {task.status === "pending_approval" && (
+            <p className="mt-3 rounded-md bg-surface-soft px-3 py-2.5 text-[13px] text-ink-muted">
+              {t("task.pendingApprovalBanner")}
+            </p>
+          )}
+
+          {/* Properties */}
+          <div className="mt-4 border-b border-surface-border pb-2">
+            {row(t("task.status"), pill(t(statusKey(task.status)), STATUS_VAR[task.status]))}
+            {row(
+              t("task.priority"),
+              task.priority === "high" ? pill(t(priorityKey(task.priority)), PRIORITY_VAR.high) : t(priorityKey(task.priority))
+            )}
+            {row(
+              t("task.assignees"),
+              task.assignees.length ? (
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                  {task.assignees.map((a) => (
+                    <span key={a.id} className="flex items-center gap-1.5">
+                      <Avatar id={a.id} name={a.full_name || a.first_name} size={22} />
+                      {a.id === profile.id ? t("task.you") : a.first_name || a.full_name}
+                    </span>
+                  ))}
                 </span>
-              ))}
-            </span>
-            <span className="pl-2">
-              {task.assignees.length
-                ? task.assignees.map((a) => (a.id === profile.id ? t("task.you") : a.first_name || a.full_name)).join(", ")
-                : t("task.unassigned")}
-            </span>
-          </div>
-        </section>
-
-        {task.status === "pending_approval" && (
-          <p className="rounded-xl border border-dashed border-surface-border px-3 py-2.5 text-xs text-ink-muted">
-            {t("task.pendingApprovalBanner")}
-          </p>
-        )}
-
-        {/* Customer + machine */}
-        <section className="rounded-[20px] bg-surface px-4 py-1.5">
-          <div className="divide-y divide-surface-border">
-            {row(t("task.customer"), customer ? <span className="font-semibold">{customer.name}</span> : <span className="text-ink-faint">{t("task.noCustomer")}</span>)}
+              ) : (
+                <span className="text-ink-faint">{t("task.unassigned")}</span>
+              )
+            )}
+            {row(t("task.dueDate"), task.due_date ? formatDate(task.due_date) : <span className="text-ink-faint">{t("task.noDue")}</span>)}
+            {row(
+              t("task.customer"),
+              customer ? customer.name : <span className="text-ink-faint">{t("task.noCustomer")}</span>
+            )}
             {customer?.contact_person ? row(t("taskView.contact"), customer.contact_person) : null}
             {phone
               ? row(
                   t("taskView.phone"),
                   dialable.length >= 6 ? (
-                    <a href={`tel:${dialable}`} className="font-semibold text-brand-600">
-                      📞 {phone}
+                    <a href={`tel:${dialable}`} className="font-medium text-brand-600 hover:underline">
+                      {phone}
                     </a>
                   ) : (
                     phone
@@ -1180,9 +1147,9 @@ function TaskView({
                         href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`}
                         target="_blank"
                         rel="noreferrer"
-                        className="text-sm font-medium text-brand-600"
+                        className="font-medium text-brand-600 hover:underline"
                       >
-                        📍 {t("taskView.maps")}
+                        {t("taskView.maps")}
                       </a>
                     )}
                   </span>
@@ -1190,20 +1157,19 @@ function TaskView({
               : null}
             {machine ? row(t("taskView.machine"), machine) : null}
           </div>
-        </section>
+        </div>
 
-        {/* Problem */}
-        <section className="rounded-[20px] bg-surface p-4">
-          <p className="label">{t("taskView.problem")}</p>
+        <section>
+          <h2 className={heading}>{t("taskView.problem")}</h2>
           {task.description?.trim() ? (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-ink">{task.description}</p>
+            <p className="whitespace-pre-wrap text-[15px] leading-relaxed text-ink">{task.description}</p>
           ) : (
-            <p className="text-sm text-ink-faint">{t("taskView.noDescription")}</p>
+            <p className="text-[15px] text-ink-faint">{t("taskView.noDescription")}</p>
           )}
         </section>
 
         {/* Reports: writing one is the main job on site */}
-        <section className="rounded-[20px] bg-surface p-4">
+        <section>
           <TaskReports
             taskId={task.id}
             editable={editable}
@@ -1217,9 +1183,9 @@ function TaskView({
         </section>
 
         {/* Parts used (read-only here; change them in Edit) */}
-        <section className="rounded-[20px] bg-surface p-4">
-          <div className="mb-2 flex items-center justify-between">
-            <p className="text-sm font-bold text-ink">{t("task.partsUsed")}</p>
+        <section>
+          <div className="mb-1.5 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-ink-muted">{t("task.partsUsed")}</h2>
             <DownloadPdfButton taskId={task.id} />
           </div>
           <TaskParts taskId={task.id} editable={false} currencySymbol={CURRENCY_SYMBOLS[task.parts_currency ?? "TRY"]} />
@@ -1234,8 +1200,8 @@ function TaskView({
             <p className="text-sm text-ink-muted">{t("finish.why")}</p>
             <ol className="flex flex-col gap-2">
               {(["finish.step1", "finish.step2", "finish.step3"] as const).map((k, i) => (
-                <li key={k} className="flex items-center gap-3 rounded-2xl bg-surface-soft px-3 py-2.5">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-semibold text-white">
+                <li key={k} className="flex items-center gap-3 rounded-md bg-surface-soft px-3 py-2.5">
+                  <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-surface text-xs font-semibold text-ink-muted">
                     {i + 1}
                   </span>
                   <span className="text-sm font-medium text-ink">{t(k)}</span>
@@ -1246,7 +1212,7 @@ function TaskView({
               type="button"
               disabled={reports === null}
               onClick={startReport}
-              className="h-12 rounded-[14px] bg-brand-600 text-sm font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+              className="btn-primary h-11"
             >
               {draftReport ? t("finish.continueDraft") : t("finish.write")}
             </button>
@@ -1273,7 +1239,7 @@ function TaskView({
               <button
                 type="button"
                 onClick={() => setSheet(null)}
-                className="h-12 flex-1 rounded-[14px] bg-surface-soft text-sm font-semibold text-ink"
+                className="btn-ghost h-11 flex-1"
               >
                 {t("finish.notYet")}
               </button>
@@ -1285,7 +1251,7 @@ function TaskView({
                   setFinishing(false);
                   setStatusTo("done");
                 }}
-                className="h-12 flex-[1.4] rounded-[14px] bg-ink text-sm font-semibold text-surface disabled:opacity-50"
+                className="btn-primary h-11 flex-[1.4]"
               >
                 {t("taskView.markDone")}
               </button>

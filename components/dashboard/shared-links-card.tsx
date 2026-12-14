@@ -79,14 +79,14 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
     router.refresh();
   }
 
-  const row = "flex min-h-[56px] items-center gap-3 rounded-2xl bg-surface-soft px-3 py-2";
+  const row = "-mx-2 flex min-h-[52px] items-center gap-3 rounded-md px-2 py-1.5";
   const iconBox =
-    "flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface text-ink transition duration-300";
+    "flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-soft text-ink-muted";
 
   return (
-    <div className="dark-card flex h-full flex-col gap-3 rounded-[28px] border border-surface-border bg-surface p-4 shadow-card sm:p-5">
+    <section className="flex flex-col gap-1">
       <div className="flex items-center justify-between gap-2">
-        <h2 className="text-[15px] font-semibold text-ink">{t("dash.resources")}</h2>
+        <h2 className="text-sm font-semibold text-ink-muted">{t("dash.resources")}</h2>
         {canEdit && (
           <button
             type="button"
@@ -94,14 +94,14 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
               setEditing((v) => !v);
               if (editing) resetForm();
             }}
-            className="flex min-h-[36px] items-center rounded-full bg-surface-soft px-3.5 text-xs font-semibold text-ink transition hover:opacity-80 active:scale-95"
+            className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-ink-muted transition hover:bg-surface-soft hover:text-ink"
           >
             {editing ? t("links.finish") : t("links.edit")}
           </button>
         )}
       </div>
 
-      <div className="flex flex-col gap-2">
+      <div className="flex flex-col">
         {items.length === 0 && <p className="py-4 text-center text-sm text-ink-faint">{t("links.empty")}</p>}
         {items.map((l) =>
           editing ? (
@@ -110,8 +110,8 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
                 <LinkIconGlyph name={l.icon} className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-ink">{l.title}</span>
-                <span className="block truncate text-xs text-ink-muted">{l.note || l.url}</span>
+                <span className="block truncate text-[15px] font-medium text-ink">{l.title}</span>
+                <span className="block truncate text-[13px] text-ink-muted">{l.note || l.url}</span>
               </span>
               <button
                 type="button"
@@ -129,16 +129,16 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
               href={l.url}
               target="_blank"
               rel="noopener noreferrer"
-              className={`group ${row} transition duration-300 hover:-translate-y-0.5 hover:shadow-pop active:scale-[0.99]`}
+              className={`group ${row} transition hover:bg-surface-soft`}
             >
-              <span className={`${iconBox} group-hover:bg-ink group-hover:text-surface`}>
+              <span className={iconBox}>
                 <LinkIconGlyph name={l.icon} className="h-[18px] w-[18px]" />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-ink">{l.title}</span>
-                {l.note && <span className="block truncate text-xs text-ink-muted">{l.note}</span>}
+                <span className="block truncate text-[15px] font-medium text-ink">{l.title}</span>
+                {l.note && <span className="block truncate text-[13px] text-ink-muted">{l.note}</span>}
               </span>
-              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink-muted transition duration-300 group-hover:rotate-45 group-hover:text-ink" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+              <svg viewBox="0 0 24 24" className="h-4 w-4 shrink-0 text-ink-faint transition group-hover:text-ink" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                 <path d="M7 17 17 7M8 7h9v9" />
               </svg>
             </a>
@@ -150,7 +150,7 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
         <button
           type="button"
           onClick={() => setAdding(true)}
-          className="flex min-h-[44px] items-center justify-center gap-2 rounded-2xl border border-dashed border-surface-border text-sm font-semibold text-ink-muted transition hover:text-ink active:scale-[0.99]"
+          className="flex min-h-[44px] items-center justify-center gap-2 rounded-md border border-dashed border-surface-border text-sm font-medium text-ink-muted transition hover:text-ink active:scale-[0.99]"
         >
           <IconPlus className="h-4 w-4" stroke={2} />
           {t("links.add")}
@@ -205,6 +205,6 @@ export default function SharedLinksCard({ links, canEdit }: { links: SharedLink[
           </div>
         </form>
       )}
-    </div>
+    </section>
   );
 }

@@ -428,32 +428,32 @@ export default function AppShell({
         {/* App frame */}
         <div className="flex min-w-0 flex-1 flex-col">
           {/* Mobile top bar */}
-          <header className="sticky top-0 z-20 flex items-center justify-between bg-[rgb(var(--canvas))] px-4 pb-2 pt-3 md:hidden">
+          <header className="sticky top-0 z-20 flex items-center justify-between border-b border-surface-border bg-[rgb(var(--canvas))] py-1.5 pl-4 pr-2 md:hidden">
             <Link href="/" className="flex items-center gap-2.5">
-              <MarsTile size={52} />
-              <MarsWordmark size={16} />
+              <MarsTile size={34} />
+              <MarsWordmark size={15} />
             </Link>
-            <div className="flex items-center gap-2">
-              <NotificationsBell variant="icon" />
+            <div className="flex items-center">
               <button
                 onClick={() => setSearchOpen(true)}
                 aria-label={t("shell.search")}
-                className="card flex h-11 w-11 items-center justify-center rounded-[14px] text-ink"
+                className="flex h-11 w-11 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-soft hover:text-ink"
               >
                 <SearchIcon className="h-5 w-5" />
               </button>
+              <NotificationsBell variant="icon" />
               <button
                 onClick={() => setMoreOpen(true)}
                 aria-haspopup="dialog"
                 aria-expanded={moreOpen}
                 aria-label={t("shell.menu")}
-                className="block rounded-full"
+                className="flex h-11 w-11 items-center justify-center rounded-full"
               >
                 <Avatar
                   id={profile.id}
                   name={profile.full_name || profile.first_name || "User"}
                   src={profileImageUrl(profile.avatar_path)}
-                  size={44}
+                  size={30}
                 />
               </button>
             </div>

@@ -55,7 +55,7 @@ export default function DownloadPdfButton({
       type="button"
       onClick={download}
       disabled={state === "busy"}
-      className="text-sm font-medium text-brand-600 disabled:opacity-60"
+      className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-brand-600 transition hover:bg-surface-soft disabled:opacity-60"
     >
       {state === "busy"
         ? t("task.pdfPreparing")

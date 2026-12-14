@@ -90,7 +90,7 @@ export default function NotificationsBell({
         <button
           onClick={() => setOpen(true)}
           aria-label={t("notif.title")}
-          className="card relative flex h-11 w-11 items-center justify-center rounded-[14px] text-ink"
+          className="relative flex h-11 w-11 items-center justify-center rounded-md text-ink-muted transition hover:bg-surface-soft hover:text-ink"
         >
           <BellIcon className="h-5 w-5" />
           {badge}

@@ -10,13 +10,13 @@
    =========================================================================== */
 :root {
   /* neutral — light */
-  --canvas: 244 245 248;
+  --canvas: 255 255 255;
   --surface: 255 255 255;
-  --surface-soft: 245 246 248;
-  --surface-border: 232 234 238;
-  --ink: 24 27 35;
-  --ink-muted: 96 105 119;
-  --ink-faint: 108 117 133;
+  --surface-soft: 246 245 243;
+  --surface-border: 237 236 233;
+  --ink: 47 46 43;
+  --ink-muted: 112 110 105;
+  --ink-faint: 128 126 121;
 
   /* Semantic tones — one hue per Kanban column plus a warning tone. `-ink` is
      the text color used on that tone's tinted fill. Deliberately fixed hues
@@ -44,36 +44,35 @@
   --tone-orange: 249 115 22;
   --tone-orange-ink: 194 65 12;
 
-  /* accent — Mars Technical indigo (default; #323490 is --brand-600, the
-     board's deep ink #1B1C4A is --brand-800). Lime #BED631 is a highlight used
-     in the logo, wordmark and PDFs, not a UI accent. */
-  --brand-50: 241 241 250;
-  --brand-100: 230 230 245;
-  --brand-200: 201 202 234;
-  --brand-300: 143 146 232;
-  --brand-400: 99 101 190;
-  --brand-500: 70 72 165;
-  --brand-600: 50 52 144;
-  --brand-700: 35 36 107;
-  --brand-800: 27 28 74;
-  --brand-900: 20 20 56;
+  /* accent — action blue (#2F6FD1 is --brand-600). Used sparingly: the one
+     main button on a screen, links and focus rings. The copper logo stays the
+     only warm colour; status pills carry everything else. */
+  --brand-50: 238 244 252;
+  --brand-100: 221 232 248;
+  --brand-200: 187 208 242;
+  --brand-300: 140 175 232;
+  --brand-400: 88 139 220;
+  --brand-500: 61 121 214;
+  --brand-600: 47 111 209;
+  --brand-700: 37 89 172;
+  --brand-800: 30 71 138;
+  --brand-900: 24 56 108;
 
   color-scheme: light;
 }
 
 /* ---- Neutral tokens: dark mode (explicit only, no system-following) ----- */
 :root[data-mode="dark"] {
-  /* Deeper canvas with a distinctly lifted surface: at the old values the
-     panels sat ~13 points off the background, which read as one flat black
-     sheet with no card edges. Body and secondary text are lifted too — the
-     old muted/faint pair was grey-on-grey at anything under full brightness. */
-  --canvas: 0 0 0;
-  --surface: 15 15 17;
-  --surface-soft: 26 26 29;
-  --surface-border: 38 38 43;
-  --ink: 240 240 242;
-  --ink-muted: 168 168 176;
-  --ink-faint: 130 130 139;
+  /* Notion-style warm dark greys: the page is #191919, panels and cards sit a
+     step lighter, hairlines a step above that. Text is a soft off-white rather
+     than pure white, with warm greys for secondary text. */
+  --canvas: 25 25 25;
+  --surface: 32 32 32;
+  --surface-soft: 40 40 40;
+  --surface-border: 50 50 49;
+  --ink: 226 225 222;
+  --ink-muted: 160 159 155;
+  --ink-faint: 132 131 127;
 
   /* Lighter, less saturated tones so tinted chips read on dark surfaces. */
   --tone-neutral: 148 163 184;
@@ -98,13 +97,13 @@
   color-scheme: dark;
 }
 :root[data-mode="light"] {
-  --canvas: 244 245 248;
+  --canvas: 255 255 255;
   --surface: 255 255 255;
-  --surface-soft: 245 246 248;
-  --surface-border: 232 234 238;
-  --ink: 24 27 35;
-  --ink-muted: 96 105 119;
-  --ink-faint: 108 117 133;
+  --surface-soft: 246 245 243;
+  --surface-border: 237 236 233;
+  --ink: 47 46 43;
+  --ink-muted: 112 110 105;
+  --ink-faint: 128 126 121;
   color-scheme: light;
 }
 
@@ -259,13 +258,13 @@ body {
   }
 
   .btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-full px-4 py-2.5
+    @apply inline-flex items-center justify-center gap-2 rounded-md px-4 py-2.5
       text-sm font-medium transition disabled:opacity-50 disabled:pointer-events-none;
   }
 
-  /* Primary CTA is the high-contrast ink pill (inverts in dark mode). */
+  /* Primary CTA: the small blue button. One per screen. */
   .btn-primary {
-    @apply btn bg-ink text-surface hover:opacity-90;
+    @apply btn bg-brand-600 font-semibold text-white hover:bg-brand-700;
   }
 
   .btn-ghost {
@@ -274,11 +273,10 @@ body {
 
   /* Segmented pill switcher (Board/List, Light/Dark, column picker…). */
   .seg {
-    @apply inline-flex items-center gap-0.5 rounded-full border border-surface-border
-      bg-surface p-1;
+    @apply inline-flex items-center gap-0.5 rounded-md bg-surface-soft p-0.5;
   }
   .seg-btn {
-    @apply inline-flex items-center justify-center gap-1.5 rounded-full px-3.5 py-1.5
+    @apply inline-flex items-center justify-center gap-1.5 rounded-[5px] px-3 py-1.5
       text-sm font-medium text-ink-muted transition hover:text-ink;
   }
   .seg-btn-on {
@@ -287,7 +285,7 @@ body {
 
   /* Icon button used across chrome (rail, card menus, top bar). */
   .icon-btn {
-    @apply inline-flex items-center justify-center rounded-full text-ink-muted
+    @apply inline-flex items-center justify-center rounded-md text-ink-muted
       transition hover:bg-surface-soft hover:text-ink;
   }
 
@@ -582,13 +580,25 @@ body {
 .av-7 { --av: 100 116 139; --av-ink: 71 85 105; }
 :root[data-mode="dark"] .av-7 { --av: 148 163 184; --av-ink: 203 213 225; }
 
-/* Dark mode: a brighter indigo for buttons, selected pills and hovers (the
-   default accent only; other accents are untouched). The logo keeps #323490. */
+/* Dark mode: the default blue a touch lighter so it holds up on #191919
+   (other accents are untouched). */
 :root[data-mode="dark"]:not([data-accent]),
 :root[data-mode="dark"][data-accent="sky"] {
-  --brand-500: 96 98 205;
-  --brand-600: 68 70 190;
-  --brand-700: 88 90 205;
+  --brand-500: 88 139 220;
+  --brand-600: 55 115 210;
+  --brand-700: 76 131 218;
+}
+
+/* Task board: grey columns with white cards in light mode; in dark the cards
+   are the lighter layer, as in Notion, so they read as raised. */
+:root {
+  --col-bg: rgb(var(--surface-soft));
+}
+:root[data-mode="dark"] {
+  --col-bg: rgb(var(--surface));
+}
+:root[data-mode="dark"] .board-card {
+  background: rgb(var(--surface-soft));
 }
 
 /* ---- Mars Technical wordmark gradient (components/mars-mark.tsx) ----------- */

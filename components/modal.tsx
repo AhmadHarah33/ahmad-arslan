@@ -105,7 +105,7 @@ export default function Modal({
         aria-hidden="true"
       />
       <div
-        className={`glass glass-strong relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-3xl sm:rounded-3xl ${
+        className={`glass glass-strong relative z-10 flex max-h-[92vh] w-full flex-col rounded-t-2xl sm:rounded-xl ${
           xl ? "max-w-[1060px]" : lg ? "max-w-[860px]" : wide ? "max-w-3xl" : "max-w-lg"
         } ${closing ? "animate-window-out" : "animate-window"}`}
         style={{
@@ -125,10 +125,10 @@ export default function Modal({
         </div>
 
         <div className="flex shrink-0 items-center justify-between border-b border-surface-border px-5 py-3">
-          <h2 className={xl || lg ? "text-xl font-bold text-ink" : "text-base font-semibold text-ink"}>{title}</h2>
+          <h2 className="text-[15px] font-semibold text-ink">{title}</h2>
           <button
             onClick={requestClose}
-            className="rounded-lg p-1 text-ink-faint hover:bg-surface-soft hover:text-ink"
+            className="-mr-2 flex h-9 w-9 items-center justify-center rounded-md text-ink-muted hover:bg-surface-soft hover:text-ink"
             aria-label="Close"
           >
             <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round">

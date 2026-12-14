@@ -1,14 +1,13 @@
 import type { Metadata, Viewport } from "next";
-import { Poppins, Zilla_Slab, Manrope } from "next/font/google";
+import { Inter, Zilla_Slab, Manrope } from "next/font/google";
 import "./globals.css";
 import { LanguageProvider } from "@/lib/i18n/provider";
 
 // latin-ext carries the Turkish glyphs (ğ ı İ ş ç ö ü) — without it Turkish
 // text falls back mid-word and looks broken. next/font self-hosts the files at
 // build time, so there is no runtime request to Google and it works offline.
-const poppins = Poppins({
+const inter = Inter({
   subsets: ["latin", "latin-ext"],
-  weight: ["400", "500", "600", "700"],
   variable: "--font-sans",
   display: "swap",
 });
@@ -41,7 +40,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#2A1B12",
+  themeColor: "#FFFFFF",
   width: "device-width",
   initialScale: 1,
   maximumScale: 1,
@@ -57,6 +56,7 @@ const themeScript = `(function(){try{
   var m=localStorage.getItem('theme_mode');
   if(a){el.setAttribute('data-accent',a);}
   el.setAttribute('data-mode', m==='dark' ? 'dark' : 'light');
+  var tc=document.querySelector('meta[name="theme-color"]'); if(tc){tc.setAttribute('content', m==='dark' ? '#191919' : '#FFFFFF');}
   var bg=localStorage.getItem('bg_style');
   var blur=localStorage.getItem('bg_blur');
   el.setAttribute('data-bg', bg==='wallpaper' ? 'wallpaper' : 'solid');
@@ -69,7 +69,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${poppins.variable} ${zillaSlab.variable} ${manrope.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${inter.variable} ${zillaSlab.variable} ${manrope.variable}`} suppressHydrationWarning>
       <body>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <LanguageProvider>{children}</LanguageProvider>

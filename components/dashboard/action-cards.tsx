@@ -5,7 +5,6 @@ import {
   IconAlertTriangle,
   IconCalendarEvent,
   IconCalendarOff,
-  IconChevronRight,
   IconCircleCheck,
   IconClock,
   IconFileText,
@@ -39,9 +38,6 @@ const KIND: Record<ActionIcon, { Icon: typeof IconInbox; verb: StringKey }> = {
   box: { Icon: IconPackage, verb: "act.verb.open" },
 };
 
-// Same card look as the dashboards (kept here to avoid an import cycle).
-const CARD = "rounded-[28px] dark-card border border-surface-border bg-surface shadow-card";
-
 // Tile, count and verb share the row's status colour.
 const TONE: Record<ActionTone, { dot: string; bg: string; fg: string }> = {
   progress: { dot: "rgb(var(--tone-yellow))", bg: "rgb(var(--tone-yellow) / 0.16)", fg: "rgb(var(--tone-yellow-ink))" },
@@ -58,64 +54,56 @@ export default function ActionCards({ items }: { items: ActionItem[] }) {
 
   if (items.length === 0) {
     return (
-      <div className={`${CARD} flex items-center gap-3 rounded-3xl px-5 py-4`}>
-        <IconCircleCheck className="h-6 w-6 shrink-0" style={{ color: "rgb(var(--tone-done-ink))" }} stroke={1.8} />
+      <div className="flex items-center gap-3 rounded-lg bg-surface-soft px-4 py-3">
+        <IconCircleCheck className="h-5 w-5 shrink-0" style={{ color: "rgb(var(--tone-done-ink))" }} stroke={1.8} />
         <div>
-          <p className="text-[15px] font-semibold text-ink">{t("act.allClear")}</p>
-          <p className="text-xs text-ink-muted">{t("act.allClearSub")}</p>
+          <p className="text-[15px] font-medium text-ink">{t("act.allClear")}</p>
+          <p className="text-[13px] text-ink-muted">{t("act.allClearSub")}</p>
         </div>
       </div>
     );
   }
 
+  // A plain section: grey heading with the count, then one row per thing
+  // waiting. The small pill says what to do with it, in the row's colour.
   return (
-    <section aria-labelledby="needs-you-now" className={`${CARD} overflow-hidden rounded-3xl`}>
-      <div className="flex items-center justify-between px-4 pb-1 pt-3.5">
-        <h2 id="needs-you-now" className="text-[15px] font-semibold text-ink">
+    <section aria-labelledby="needs-you-now">
+      <div className="flex items-baseline justify-between">
+        <h2 id="needs-you-now" className="text-sm font-semibold text-ink-muted">
           {t("act.title")}
         </h2>
-        <span className="rounded-full bg-brand-600 px-2.5 py-0.5 text-xs font-semibold text-white">{items.length}</span>
+        <span className="text-[13px] tabular-nums text-ink-faint">{items.length}</span>
       </div>
-      <ul className="lg:grid lg:grid-cols-2 lg:gap-x-4 lg:px-0">
-        {items.map((a, i) => {
+      <ul className="mt-1">
+        {items.map((a) => {
           const tone = TONE[a.tone];
           const Kind = KIND[a.icon];
           return (
-            <li
-              key={a.key}
-              className={`border-surface-border ${i > 0 ? "border-t" : ""} ${i === 1 ? "lg:border-t-0" : ""}`}
-            >
+            <li key={a.key}>
               <Link
                 href={a.href}
-                className="flex min-h-[60px] items-center gap-3 px-4 py-2.5 transition hover:bg-surface-soft active:bg-surface-soft"
+                className="-mx-2 flex min-h-[56px] items-center gap-3 rounded-md px-2 py-2 transition hover:bg-surface-soft active:bg-surface-soft"
               >
                 <span
-                  className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
-                  style={{ background: tone.bg, color: tone.fg }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-surface-soft text-ink-muted"
                   aria-hidden
                 >
-                  <Kind.Icon className="h-5 w-5" stroke={1.9} />
+                  <Kind.Icon className="h-4 w-4" stroke={1.9} />
                 </span>
                 <span className="min-w-0 flex-1">
                   <span className="flex items-center gap-1.5">
-                    <span className="truncate text-sm font-semibold text-ink">{a.title}</span>
+                    <span className="truncate text-[15px] font-medium text-ink">{a.title}</span>
                     {a.n !== undefined && (
-                      <span
-                        className="shrink-0 rounded-full px-1.5 text-[11px] font-semibold leading-[18px] tabular-nums"
-                        style={{ background: tone.bg, color: tone.fg }}
-                      >
-                        {a.n}
-                      </span>
+                      <span className="shrink-0 text-[13px] tabular-nums text-ink-faint">{a.n}</span>
                     )}
                   </span>
-                  {a.sub && <span className="block truncate text-xs text-ink-muted">{a.sub}</span>}
+                  {a.sub && <span className="block truncate text-[13px] text-ink-muted">{a.sub}</span>}
                 </span>
                 <span
-                  className="flex shrink-0 items-center gap-0.5 rounded-full py-1.5 pl-3 pr-2 text-xs font-semibold"
+                  className="shrink-0 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium"
                   style={{ background: tone.bg, color: tone.fg }}
                 >
                   {t(Kind.verb)}
-                  <IconChevronRight className="h-3.5 w-3.5" stroke={2.2} />
                 </span>
               </Link>
             </li>

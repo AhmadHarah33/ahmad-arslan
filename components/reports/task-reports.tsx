@@ -166,14 +166,14 @@ export default function TaskReports({
 
   return (
     <div ref={sectionRef} className="scroll-mt-4">
-      <div className="mb-2 flex items-center justify-between">
-        <p className="text-sm font-bold text-ink">{t("report.section")}</p>
+      <div className="mb-1.5 flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-ink-muted">{t("report.section")}</h2>
         {editable && (
           <button
             type="button"
             onClick={openChooser}
             disabled={creating}
-            className="text-sm font-semibold text-brand-600 disabled:opacity-60"
+            className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-brand-600 transition hover:bg-surface-soft disabled:opacity-60"
           >
             + {t("report.new")}
           </button>
@@ -181,9 +181,9 @@ export default function TaskReports({
       </div>
 
       {reports === null ? (
-        <div className="h-12 animate-pulse rounded-xl bg-surface-soft" />
+        <div className="h-12 animate-pulse rounded-md bg-surface-soft" />
       ) : reports.length === 0 ? (
-        <p className="rounded-xl border border-dashed border-surface-border px-3 py-3 text-xs text-ink-faint">
+        <p className="py-1 text-[15px] text-ink-faint">
           {t("report.none")}
         </p>
       ) : (
@@ -193,13 +193,13 @@ export default function TaskReports({
               <button
                 type="button"
                 onClick={() => setOpenId(r.id)}
-                className="flex w-full items-center gap-2.5 rounded-xl border border-surface-border bg-surface px-3 py-2.5 text-left transition hover:border-ink-faint"
+                className="flex w-full items-center gap-2.5 rounded-lg border border-surface-border bg-surface px-3 py-2.5 text-left transition hover:bg-surface-soft"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-semibold text-ink">
+                  <span className="block truncate text-[15px] font-medium text-ink">
                     {r.number ?? t("report.draft")} · {formatDate(r.visit_date)}
                   </span>
-                  <span className="block truncate text-[11px] text-ink-muted">
+                  <span className="block truncate text-[13px] text-ink-muted">
                     {reportTitle(r.template)} · {engineerNames(r) || "—"}
                   </span>
                 </span>
@@ -281,7 +281,7 @@ export function StatusChip({ status }: { status: ServiceReport["status"] }) {
     status === "signed" ? "done" : status === "refused" || status === "cancelled" ? "stuck" : status === "awaiting_customer" ? "warn" : "neutral";
   return (
     <span
-      className="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold"
+      className="shrink-0 rounded px-2 py-0.5 text-xs font-medium"
       style={{ background: `rgb(var(--tone-${tone}) / 0.16)`, color: `rgb(var(--tone-${tone}-ink))` }}
     >
       {t(`report.status.${status}` as StringKey)}

@@ -8,10 +8,10 @@ export interface AccentPreset {
   swatch: string; // a representative hex for the picker swatch
 }
 
-// `sky` is the default and now means the Mars Technical indigo (kept as the id so every
+// `sky` is the default and now means the action blue (kept as the id so every
 // saved profile picks it up); the old light blue lives on as `lightblue`.
 export const ACCENTS: AccentPreset[] = [
-  { id: "sky", label: "Indigo", swatch: "#323490" },
+  { id: "sky", label: "Default blue", swatch: "#2F6FD1" },
   { id: "lightblue", label: "Light blue", swatch: "#0ea5e9" },
   { id: "blue", label: "Blue", swatch: "#2563eb" },
   { id: "violet", label: "Violet", swatch: "#7c3aed" },
@@ -34,6 +34,9 @@ export function applyTheme(accent: string, mode: ThemeMode) {
   el.setAttribute("data-accent", accent);
   // No system mode: anything that isn't dark resolves to light.
   el.setAttribute("data-mode", mode === "dark" ? "dark" : "light");
+  document
+    .querySelector('meta[name="theme-color"]')
+    ?.setAttribute("content", mode === "dark" ? "#191919" : "#FFFFFF");
   try {
     localStorage.setItem("theme_accent", accent);
     localStorage.setItem("theme_mode", mode);

@@ -221,7 +221,7 @@ export default function TaskParts({
   return (
     <div className="space-y-2">
       {rows.length === 0 && (
-        <p className="text-sm text-ink-faint">{t("task.noParts")}</p>
+        <p className="text-[15px] text-ink-faint">{t("task.noParts")}</p>
       )}
 
       {rows.map((r) => (
