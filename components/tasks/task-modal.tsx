@@ -1,7 +1,21 @@
 "use client";
 
-import { IconPencil } from "@tabler/icons-react";
-import { useMemo, useRef, useState } from "react";
+import {
+  IconActivity,
+  IconBuilding,
+  IconCalendar,
+  IconCheck,
+  IconFlag,
+  IconMapPin,
+  IconPackage,
+  IconPencil,
+  IconPlus,
+  IconProgress,
+  IconSearch,
+  IconTool,
+  IconUser,
+} from "@tabler/icons-react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { CURRENCY_SYMBOLS, STATUS_VAR, TASK_CURRENCIES, TASK_PRIORITIES, TASK_STATUSES } from "@/lib/types";
 import type { ServiceReport } from "@/lib/reports";
 import type {
@@ -32,7 +46,6 @@ import { useT } from "@/lib/i18n/provider";
 import type { StringKey } from "@/lib/i18n/dictionary";
 import { Avatar } from "@/components/avatar";
 import { statusKey, priorityKey } from "@/lib/i18n/task-keys";
-import DescriptionField from "./description-field";
 import InterventionField from "./intervention-field";
 import { upsertFieldValue } from "@/app/(app)/fields/actions";
 import CustomFields from "@/components/fields/CustomFields";
@@ -283,17 +296,37 @@ export default function TaskModal({
             .join(" + ")
       : "";
 
-  // Phone only: the machine / parts / cost half of the form folds away.
-  const [more, setMore] = useState(false);
+  // Parts/costs and city/brand/model fold away so the form stays short.
+  // Desktop shows parts open (there's room); the place details stay folded.
+  const [partsOpen, setPartsOpen] = useState(false);
+  const [placeOpen, setPlaceOpen] = useState(false);
+  const [customerSheet, setCustomerSheet] = useState(false);
+  const [peopleSheet, setPeopleSheet] = useState(false);
+  // Customers added from the sheet, until the page's list catches up.
+  const [addedCustomers, setAddedCustomers] = useState<CustomerLite[]>([]);
+  const allCustomers = useMemo(
+    () => [...customers, ...addedCustomers.filter((a) => !customers.some((c) => c.id === a.id))],
+    [customers, addedCustomers]
+  );
+  const customer = allCustomers.find((c) => c.id === customerId) ?? null;
+
   const modelLabel = models.find((m) => m.id === modelId)?.name ?? "";
   const brandLabel = companies.find((c) => c.id === companyId)?.name ?? "";
-  const machineLine =
-    [brandLabel, modelLabel].filter(Boolean).join(" ") || t("task.machineOptional");
+  const cityLabel = cities.find((c) => c.id === cityId)?.name ?? "";
+  const machineName = [brandLabel, modelLabel].filter(Boolean).join(" ");
+  const placeLine = [cityLabel, brandLabel, modelLabel].filter(Boolean).join(", ");
+  const machineFromCustomer = machinesForCustomer.some(
+    (m) => (m.company_id ?? "") === companyId && (m.model_id ?? "") === modelId && !!modelId
+  );
 
-  const sectionCard = "rounded-[20px] bg-surface p-3.5 md:rounded-none md:bg-transparent md:p-0";
+  const partsSummary =
+    partsCount === 0 && !totalText
+      ? t("task.noPartsYet")
+      : [partsCount > 0 ? t("task.partsN").replace("{n}", String(partsCount)) : "", totalText]
+          .filter(Boolean)
+          .join(", ");
 
-  // One look for every amount: currency symbol picker + number in a single box,
-  // same height as the footer buttons.
+  // One look for every amount: currency symbol picker + number in a single box.
   const moneyField = (
     label: string,
     value: string,
@@ -301,10 +334,10 @@ export default function TaskModal({
     currency: TaskCurrency,
     onCurrency: (c: TaskCurrency) => void
   ) => (
-    <div className="flex h-12 overflow-hidden rounded-[14px] border-[1.5px] border-surface-border bg-surface focus-within:border-brand-500">
+    <div className="flex h-10 overflow-hidden rounded-md border border-surface-border bg-surface focus-within:border-brand-500">
       <select
         aria-label={`${label} — currency`}
-        className="w-12 shrink-0 cursor-pointer appearance-none border-r-[1.5px] border-surface-border bg-surface-soft text-center text-sm font-semibold text-ink-muted outline-none"
+        className="w-11 shrink-0 cursor-pointer appearance-none border-r border-surface-border bg-surface-soft text-center text-sm font-medium text-ink-muted outline-none"
         value={currency}
         disabled={!editable}
         onChange={(e) => onCurrency(e.target.value as TaskCurrency)}
@@ -319,7 +352,7 @@ export default function TaskModal({
         type="text"
         inputMode="decimal"
         aria-label={label}
-        className="min-w-0 flex-1 bg-transparent px-3 text-[15px] font-medium text-ink outline-none placeholder:text-ink-faint"
+        className="min-w-0 flex-1 bg-transparent px-3 text-[15px] text-ink outline-none placeholder:text-ink-faint"
         value={value}
         disabled={!editable}
         placeholder="0"
@@ -328,49 +361,16 @@ export default function TaskModal({
     </div>
   );
 
-  const partsInput = moneyField(
-    t("task.partsCost"),
-    partsCostShown,
-    setPartsCostText,
-    partsCurrency,
-    setPartsCurrency
-  );
-  const serviceInput = moneyField(
-    t("task.serviceCharge"),
-    serviceCharge,
-    setServiceCharge,
-    serviceCurrency,
-    setServiceCurrency
-  );
-
-  // Desktop costs strip: parts + service = total, kept in the sticky footer.
-  const costStrip = (
-    <div className="hidden flex-wrap items-end gap-3 md:flex">
-      <div className="flex w-44 flex-col gap-1">
-        <label className="text-[11px] text-ink-muted">{t("task.partsCost")}</label>
-        {partsInput}
-      </div>
-      <span className="pb-3 text-lg text-ink-faint">+</span>
-      <div className="flex w-44 flex-col gap-1">
-        <label className="text-[11px] text-ink-muted">{t("task.serviceCharge")}</label>
-        {serviceInput}
-      </div>
-      <span className="pb-3 text-lg text-ink-faint">=</span>
-      <div className="flex flex-col gap-1">
-        <span className="text-[11px] text-ink-muted">{t("task.total")}</span>
-        <div className="flex h-12 min-w-[110px] items-center rounded-md bg-surface-soft px-4 text-lg font-bold text-ink">
-          {totalText || "—"}
-        </div>
-      </div>
-    </div>
-  );
+  // Who hears about it: everyone assigned except the person creating it.
+  const others = assignees
+    .filter((a) => a.id !== profile.id)
+    .map((a) => a.first_name || a.full_name);
 
   const footer = editable ? (
-    <div className="flex flex-wrap items-end justify-between gap-3">
-      {costStrip}
-      {!isNew ? (
+    <div className="flex items-center gap-2">
+      {!isNew && (
         <button
-          className="h-12 rounded-[14px] border-[1.5px] px-4 text-sm font-semibold transition hover:bg-surface-soft disabled:opacity-50"
+          className="h-11 rounded-md border px-4 text-sm font-semibold transition hover:bg-surface-soft disabled:opacity-50"
           style={{
             borderColor: "rgb(var(--tone-stuck) / var(--tone-ring))",
             color: "rgb(var(--tone-stuck-ink))",
@@ -380,30 +380,23 @@ export default function TaskModal({
         >
           {t("common.delete")}
         </button>
-      ) : (
-        <span className="md:hidden" />
       )}
-      <div className="ml-auto flex gap-2">
-        <button
-          className="btn-ghost h-11"
-          onClick={onClose}
-          disabled={saving}
-        >
+      {isNew && others.length > 0 && (
+        <p className="mr-auto hidden text-[13px] text-ink-faint md:block">
+          {t("task.notifyNote").replace("{names}", others.join(", "))}
+        </p>
+      )}
+      <div className="ml-auto flex flex-1 gap-2 md:flex-none">
+        <button className="btn-ghost h-11 px-4" onClick={onClose} disabled={saving}>
           {createdTask ? t("task.done") : t("common.cancel")}
         </button>
-        <button
-          className="btn-primary h-11 px-5"
-          onClick={save}
-          disabled={saving}
-        >
+        <button className="btn-primary h-11 flex-1 px-5 md:flex-none" onClick={save} disabled={saving}>
           {saving ? t("common.saving") : isNew ? t("task.create") : t("common.save")}
         </button>
       </div>
     </div>
   ) : (
-    <p className="text-center text-xs text-ink-faint">
-      {t("task.onlyOwn")}
-    </p>
+    <p className="text-center text-xs text-ink-faint">{t("task.onlyOwn")}</p>
   );
 
   if (viewing && viewTask) {
@@ -428,341 +421,362 @@ export default function TaskModal({
     );
   }
 
+  const icon = "h-4 w-4 shrink-0 text-ink-faint";
+  // Notion-style property row: grey label on the left, value on the right —
+  // the same rows the task page shows once it's saved.
+  const row = (ic: React.ReactNode, label: string, value: React.ReactNode) => (
+    <div className="flex min-h-[40px] items-start gap-1 py-[7px] text-sm">
+      <span className="flex w-[108px] shrink-0 items-center gap-2 pt-[5px] text-ink-muted">
+        {ic}
+        {label}
+      </span>
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 pt-[2px] text-ink">{value}</div>
+    </div>
+  );
+  // A coloured pill with a native select over it: one tap shows the choices.
+  const pickPill = (
+    label: string,
+    text: string,
+    tone: string,
+    value: string,
+    onPick: (v: string) => void,
+    options: { value: string; label: string }[]
+  ) => (
+    <span className="relative inline-flex">
+      <span
+        className="rounded px-2 py-0.5 text-[13px] font-medium"
+        style={{ background: `rgb(var(${tone}) / 0.16)`, color: `rgb(var(${tone}-ink))` }}
+      >
+        {text}
+      </span>
+      <select
+        aria-label={label}
+        value={value}
+        disabled={!editable}
+        onChange={(e) => onPick(e.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-default"
+      >
+        {options.map((o) => (
+          <option key={o.value} value={o.value}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </span>
+  );
+  const flatChip = (on: boolean) =>
+    `inline-flex h-7 items-center rounded px-2 text-[13px] font-medium transition disabled:opacity-60 ${
+      on ? "" : "bg-[rgb(var(--tone-neutral)/0.14)] text-ink-muted hover:text-ink"
+    }`;
+  const onTint = { background: "rgb(var(--tone-progress) / 0.16)", color: "rgb(var(--tone-progress-ink))" };
+  const sectionHead = (ic: React.ReactNode, label: string, extra: React.ReactNode, toggle: React.ReactNode) => (
+    <div className="flex items-center gap-2">
+      {ic}
+      <h3 className="text-sm font-semibold text-ink-muted">{label}</h3>
+      {extra}
+      {toggle}
+    </div>
+  );
+  const toggleBtn = (open: boolean, onClick: () => void, closedText: string, className = "") => (
+    <button
+      type="button"
+      aria-expanded={open}
+      onClick={onClick}
+      className={`ml-auto inline-flex h-8 items-center gap-1 rounded px-1.5 text-[13px] font-medium text-ink-muted hover:bg-surface-soft hover:text-ink ${className}`}
+    >
+      {open ? t("task.hide") : closedText}
+      <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? "rotate-180" : ""}`} />
+    </button>
+  );
+
   return (
     <Modal
       title={isNew ? t("task.new") : editable ? t("task.edit") : t("task.one")}
       onClose={onClose}
       footer={footer}
-      xl
+      lg
     >
-      <div className="flex flex-col gap-4 bg-[rgb(var(--canvas))] p-4 md:flex-row md:gap-0 md:bg-transparent md:p-0">
-        {/* ---- Main column ---- */}
-        <div className="contents md:flex md:min-w-0 md:flex-[2_1_0] md:flex-col md:gap-5 md:px-6 md:py-5">
-          <div className="order-2">
-            <label className="label" htmlFor="task-title">
-              {t("task.title")} <span className="text-[rgb(var(--tone-stuck-ink))]">*</span>
-            </label>
-            <input
-              id="task-title"
-              className="input !h-[54px] !rounded-[14px] !px-4 !text-[17px] font-medium"
-              value={title}
-              disabled={!editable}
-              onChange={(e) => setTitle(e.target.value)}
-              placeholder={t("task.titlePlaceholder")}
-            />
-          </div>
-
-          <div className="order-3">
-            <DescriptionField
-              value={description}
-              onChange={setDescription}
-              disabled={!editable}
-            />
-          </div>
-
-          <div className={`order-4 ${sectionCard}`}>
-            <label className="label">{t("task.assignees")}</label>
-            <AssigneeSection
-              isNew={isNew}
-              taskId={current?.id}
-              profile={profile}
-              engineers={engineers}
-              assignees={assignees}
-              setAssignees={setAssignees}
-            />
-          </div>
-
-          {!isNew && (
-            <div className={`order-[5] ${sectionCard}`}>
-              <TaskReports taskId={current!.id} editable={editable} />
-            </div>
-          )}
-
-          {(createdTask ||
-            (!isNew && current!.status === "pending_approval") ||
-            (status === "done" &&
-              partsCount > 0 &&
-              (!current || current.status !== "pending_approval"))) && (
-            <div className="order-5 flex flex-col gap-2 md:order-none">
-              {createdTask && (
-                <p
-                  className="rounded-xl px-3 py-2 text-sm"
-                  style={{ background: "rgb(var(--tone-done) / 0.14)", color: "rgb(var(--tone-done-ink))" }}
-                >
-                  {t("task.created")}
-                </p>
-              )}
-              {!isNew && current!.status === "pending_approval" && (
-                <p className="rounded-xl border border-dashed border-surface-border px-3 py-2.5 text-xs text-ink-muted">
-                  {t("task.pendingApprovalBanner")}
-                </p>
-              )}
-              {status === "done" && partsCount > 0 && (!current || current.status !== "pending_approval") && (
-                <p
-                  className="rounded-xl px-3 py-2.5 text-xs"
-                  style={{ background: "rgb(var(--tone-warn) / 0.16)", color: "rgb(var(--tone-warn-ink))" }}
-                >
-                  {t("task.markDoneNotice")}
-                </p>
-              )}
-            </div>
-          )}
-
-          {/* Phone: teal toggle for the machine / parts / cost half */}
-          <button
-            type="button"
-            aria-expanded={more}
-            onClick={() => setMore((v) => !v)}
-            className="order-[8] flex min-h-[56px] items-center gap-2.5 rounded-[20px] bg-[rgb(var(--tone-done-ink))] px-3.5 py-2.5 text-left text-white md:hidden"
-          >
-            <span className="flex min-w-0 flex-1 flex-col">
-              <span className="text-[12.5px] font-semibold">{t("task.machineParts")}</span>
-              <span className="truncate text-[11px] text-white/75">
-                {machineLine}
-                {partsCount > 0 ? ` · ${partsCount}` : ""}
-              </span>
-            </span>
-            {partsTotal > 0 && (
-              <span className="text-[13px] font-semibold">
-                {CURRENCY_SYMBOLS[partsCurrency]}
-                {formatAmount(partsTotal)}
-              </span>
-            )}
-            <ChevronDown className={`h-4 w-4 transition-transform ${more ? "rotate-180" : ""}`} />
-          </button>
-
-          {/* Parts used + custom properties */}
-          <div
-            className={`order-[10] flex-col gap-4 rounded-[20px] bg-surface p-3.5 md:flex md:rounded-[18px] md:bg-surface-soft md:p-4 ${
-              more ? "flex" : "hidden"
-            }`}
-          >
-            <div>
-              <div className="mb-2 flex items-center justify-between">
-                <p className="text-sm font-bold text-ink">{t("task.partsUsed")}</p>
-                {!isNew && (
-                  <div className="flex items-center gap-3">
-                    <a
-                      href={`/print/task/${current!.id}`}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-sm font-medium text-ink-muted underline-offset-2 hover:underline"
-                    >
-                      {t("task.previewReport")}
-                    </a>
-                    <DownloadPdfButton taskId={current!.id} />
-                  </div>
-                )}
-              </div>
-              <TaskParts
-                taskId={current?.id}
-                editable={editable}
-                currencySymbol={CURRENCY_SYMBOLS[partsCurrency]}
-                draft={draftParts}
-                onDraftChange={setDraftParts}
-                onTotalsChange={(totals) => {
-                  setPartsTotals(totals);
-                  const prev = prevPartsTotal.current;
-                  prevPartsTotal.current = totals.total;
-                  if (prev === null) {
-                    // First report is the loaded list: if the saved cost is just
-                    // that list's total, keep following it.
-                    if (task?.parts_cost != null && Math.abs(totals.total - task.parts_cost) < 0.005) {
-                      setPartsCostText(null);
-                    }
-                  } else if (Math.abs(prev - totals.total) > 0.0001) {
-                    // Parts were added/removed/repriced: follow the list again.
-                    setPartsCostText(null);
-                  }
-                }}
-                companies={companies}
-                defaultBrandId={companyId}
-              />
-            </div>
-
-            {!isNew && (
-              <div className="border-t border-surface-border pt-4">
-                <p className="label">{t("customers.properties")}</p>
-                <CustomFields
-                  entity="task"
-                  recordId={current!.id}
-                  canManage={canEditData(profile)}
-                  canEditValues={editable}
-                  hideNames={["Yer", "Makina", "Müdahale*", "Intervention*"]}
-                />
-              </div>
-            )}
-
-            {/* Phone only: the cost fields live in the footer on desktop */}
-            <div className="grid grid-cols-2 gap-3 border-t border-surface-border pt-4 md:hidden">
-              <div>
-                <label className="label">{t("task.partsCost")}</label>
-                {partsInput}
-              </div>
-              <div>
-                <label className="label">{t("task.serviceCharge")}</label>
-                {serviceInput}
-              </div>
-            </div>
-          </div>
+      <div className="flex flex-col gap-5 px-5 py-5 md:px-10 md:py-7">
+        <div>
+          <AutoText
+            id="task-title"
+            aria-label={t("task.title")}
+            value={title}
+            disabled={!editable}
+            onChange={(v) => {
+              setTitle(v.replace(/\n/g, " "));
+              if (error) setError(null);
+            }}
+            onEnter={() => document.getElementById("task-description")?.focus()}
+            placeholder={t("task.titleShort")}
+            className="text-[26px] font-bold leading-tight tracking-[-0.02em] md:text-[30px]"
+          />
+          <AutoText
+            id="task-description"
+            aria-label={t("task.description")}
+            value={description}
+            disabled={!editable}
+            onChange={setDescription}
+            placeholder={editable ? t("task.whatsWrong") : ""}
+            className="mt-2 text-[15px] leading-relaxed"
+          />
+          {error && <p className="alert-error mt-3">{error}</p>}
         </div>
 
-        {/* ---- Side column ---- */}
-        <div className="contents md:flex md:max-w-[380px] md:flex-[1_1_0] md:flex-col md:gap-4 md:border-l md:border-surface-border md:bg-surface-soft md:px-6 md:py-5">
-          <div className={`order-6 ${sectionCard}`}>
-            <label className="label">{t("task.status")}</label>
-            <div role="radiogroup" aria-label={t("task.status")} className="flex flex-wrap gap-1.5">
-              {TASK_STATUSES.filter(
-                (s) => s.key !== "pending_approval" || status === "pending_approval"
-              ).map((s) => {
-                const on = status === s.key;
-                return (
-                  <button
-                    key={s.key}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    disabled={!editable}
-                    onClick={() => setStatus(s.key)}
-                    className={`flex h-9 items-center gap-1.5 rounded-full border-[1.5px] bg-surface px-3 text-xs font-semibold text-ink transition disabled:opacity-60 ${
-                      on ? "border-ink" : "border-surface-border hover:border-ink-faint"
-                    }`}
-                  >
-                    <span
-                      className="h-[7px] w-[7px] rounded-full"
-                      style={{ background: `rgb(var(${STATUS_VAR[s.key]}))` }}
-                    />
-                    {t(statusKey(s.key))}
-                  </button>
-                );
-              })}
-            </div>
-
-            <label className="label mt-4">{t("task.priority")}</label>
-            <div
-              role="radiogroup"
-              aria-label={t("task.priority")}
-              className="grid grid-cols-3 gap-1 rounded-[13px] bg-surface-soft p-1 md:bg-[rgb(var(--tone-neutral)/0.14)]"
-            >
-              {TASK_PRIORITIES.map((p) => {
-                const on = priority === p;
-                return (
-                  <button
-                    key={p}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    disabled={!editable}
-                    onClick={() => setPriority(p)}
-                    className={`flex h-[38px] items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold transition disabled:opacity-60 ${
-                      on ? "bg-surface shadow-card" : "text-ink-muted"
-                    }`}
-                    style={on ? { color: `rgb(var(${PRIORITY_VAR[p]}-ink))` } : undefined}
-                  >
-                    {t(priorityKey(p))}
-                  </button>
-                );
-              })}
-            </div>
+        {(createdTask ||
+          (!isNew && current!.status === "pending_approval") ||
+          (status === "done" && partsCount > 0 && (!current || current.status !== "pending_approval"))) && (
+          <div className="flex flex-col gap-2">
+            {createdTask && (
+              <p
+                className="rounded-md px-3 py-2 text-sm"
+                style={{ background: "rgb(var(--tone-done) / 0.14)", color: "rgb(var(--tone-done-ink))" }}
+              >
+                {t("task.created")}
+              </p>
+            )}
+            {!isNew && current!.status === "pending_approval" && (
+              <p className="rounded-md border border-dashed border-surface-border px-3 py-2.5 text-xs text-ink-muted">
+                {t("task.pendingApprovalBanner")}
+              </p>
+            )}
+            {status === "done" && partsCount > 0 && (!current || current.status !== "pending_approval") && (
+              <p
+                className="rounded-md px-3 py-2.5 text-xs"
+                style={{ background: "rgb(var(--tone-warn) / 0.16)", color: "rgb(var(--tone-warn-ink))" }}
+              >
+                {t("task.markDoneNotice")}
+              </p>
+            )}
           </div>
+        )}
 
-          <div className={`order-7 ${sectionCard}`}>
-            <label className="label" htmlFor="task-due">
-              {t("task.dueDate")}
-            </label>
-            <DateInput
-              id="task-due"
-              className="input"
-              value={dueDate}
-              disabled={!editable}
-              onChange={(e) => setDueDate(e.target.value)}
-            />
-            {editable && (
-              <div className="mt-2 flex flex-wrap gap-1.5">
-                {[
-                  { k: "task.dueToday", d: 0 },
-                  { k: "task.dueTomorrow", d: 1 },
-                  { k: "task.dueWeek", d: 7 },
-                ].map((q) => (
-                  <button
-                    key={q.k}
-                    type="button"
-                    onClick={() => setDueDate(isoInDays(q.d))}
-                    className="h-8 rounded-full bg-surface px-3 text-xs font-medium text-ink-muted transition hover:text-ink md:bg-surface"
-                  >
-                    {t(q.k as StringKey)}
-                  </button>
+        <div className="grid border-t border-surface-border pt-1.5 md:grid-cols-2 md:gap-x-8">
+          <div>
+            {row(
+              <IconProgress className={icon} />,
+              t("task.status"),
+              pickPill(
+                t("task.status"),
+                t(statusKey(status)),
+                STATUS_VAR[status],
+                status,
+                (v) => setStatus(v as TaskStatus),
+                TASK_STATUSES.filter((s) => s.key !== "pending_approval" || status === "pending_approval").map(
+                  (s) => ({ value: s.key, label: t(statusKey(s.key)) })
+                )
+              )
+            )}
+            {row(
+              <IconFlag className={icon} />,
+              t("task.priority"),
+              pickPill(
+                t("task.priority"),
+                t(priorityKey(priority)),
+                PRIORITY_VAR[priority],
+                priority,
+                (v) => setPriority(v as TaskPriority),
+                TASK_PRIORITIES.map((p) => ({ value: p, label: t(priorityKey(p)) }))
+              )
+            )}
+            {row(
+              <IconUser className={icon} />,
+              t("task.assignees"),
+              <>
+                {assignees.map((a) => (
+                  <span key={a.id} className="mr-1.5 inline-flex items-center gap-1.5">
+                    <Avatar id={a.id} name={a.full_name || a.first_name} size={22} />
+                    {a.first_name || a.full_name}
+                    {a.is_lead && <span className="text-xs text-amber-500" title={t("task.leadEngineer")}>★</span>}
+                  </span>
                 ))}
-                {dueDate && (
+                {assignees.length === 0 && <span className="text-ink-faint">{t("task.unassigned")}</span>}
+                {editable && (
                   <button
                     type="button"
-                    onClick={() => setDueDate("")}
-                    className="h-8 px-2 text-xs text-ink-faint underline"
+                    aria-label={t("task.addPeople")}
+                    title={t("task.addPeople")}
+                    onClick={() => setPeopleSheet(true)}
+                    className="grid h-7 w-7 place-items-center rounded text-ink-faint hover:bg-surface-soft hover:text-ink"
                   >
-                    {t("common.clear")}
+                    <IconPlus className="h-4 w-4" />
                   </button>
                 )}
-              </div>
+              </>
             )}
-          </div>
-
-          <div className={`order-[7] ${sectionCard}`}>
-            <label className="label">{t("task.customer")}</label>
-            <ComboSelect
-              value={customerId}
-              options={customers}
-              onChange={pickCustomer}
-              onCreate={createCustomer}
-              emptyLabel={t("task.noCustomer")}
-              disabled={!editable}
-            />
-            {machinePickerOpen && machinesForCustomer.length > 1 && (
-              <div className="mt-1.5 rounded-xl border border-dashed border-surface-border p-2">
-                <p className="mb-1.5 text-xs text-ink-faint">{t("task.pickMachine")}</p>
-                <div className="flex flex-wrap gap-1.5">
-                  {machinesForCustomer.map((m) => (
-                    <button
-                      key={m.id}
-                      type="button"
-                      className="chip bg-surface-soft text-ink-muted"
-                      onClick={() => applyMachine(m)}
-                    >
-                      {machineLabel(m, companies, cities, models)}
-                    </button>
-                  ))}
-                  <button
-                    type="button"
-                    className="text-xs text-ink-faint underline"
-                    onClick={() => setMachinePickerOpen(false)}
-                  >
-                    {t("common.dismiss")}
-                  </button>
+            {row(
+              <IconCalendar className={icon} />,
+              t("task.dueDate"),
+              <>
+                {editable &&
+                  [
+                    { k: "task.dueToday", d: 0 },
+                    { k: "task.dueTomorrow", d: 1 },
+                    { k: "task.dueWeek", d: 7 },
+                  ].map((q) => {
+                    const iso = isoInDays(q.d);
+                    const on = dueDate === iso;
+                    return (
+                      <button
+                        key={q.k}
+                        type="button"
+                        aria-pressed={on}
+                        onClick={() => setDueDate(on ? "" : iso)}
+                        className={flatChip(on)}
+                        style={on ? onTint : undefined}
+                      >
+                        {t(q.k as StringKey)}
+                      </button>
+                    );
+                  })}
+                <div className="w-full">
+                  <DateInput
+                    id="task-due"
+                    aria-label={t("task.dueDate")}
+                    className="h-7 w-[150px] rounded px-1.5 text-[13px] text-ink-muted hover:bg-surface-soft"
+                    value={dueDate}
+                    disabled={!editable}
+                    onChange={(e) => setDueDate(e.target.value)}
+                  />
                 </div>
-              </div>
+              </>
             )}
           </div>
-
-          <div className={`order-[7] ${sectionCard}`}>
+          <div>
+            {row(
+              <IconBuilding className={icon} />,
+              t("task.customer"),
+              <button
+                type="button"
+                disabled={!editable}
+                onClick={() => setCustomerSheet(true)}
+                className="-mx-1.5 flex min-w-0 flex-1 flex-col items-start rounded px-1.5 py-0.5 text-left hover:bg-surface-soft disabled:hover:bg-transparent"
+              >
+                {customer ? (
+                  <>
+                    <span className="font-medium">{customer.name}</span>
+                    {(customer.location || customer.contact_info) && (
+                      <span className="text-[12.5px] text-ink-faint">
+                        {[customer.location, customer.contact_info].filter(Boolean).join(". ")}
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span className="text-ink-faint">{t("task.noCustomer")}</span>
+                )}
+              </button>
+            )}
+            {row(
+              <IconTool className={icon} />,
+              t("taskView.machine"),
+              <button
+                type="button"
+                disabled={!editable}
+                onClick={() =>
+                  machinesForCustomer.length > 1 ? setCustomerSheet(true) : setPlaceOpen(true)
+                }
+                className="-mx-1.5 flex min-w-0 flex-1 flex-col items-start rounded px-1.5 py-0.5 text-left hover:bg-surface-soft disabled:hover:bg-transparent"
+              >
+                {machineName ? <span>{machineName}</span> : <span className="text-ink-faint">{t("task.empty")}</span>}
+                {machineFromCustomer && (
+                  <span className="text-[12.5px] text-ink-faint">{t("task.fromCustomer")}</span>
+                )}
+              </button>
+            )}
             <InterventionField
               recordId={current?.id}
               disabled={!editable}
               onPick={(fieldId, value) => {
                 intervention.current = { fieldId, value };
               }}
+              render={(chips) => row(<IconActivity className={icon} />, t("task.visit"), chips)}
             />
           </div>
+        </div>
 
-          {/* City / brand / model come from the shared catalog rather than
-              per-field option lists, so adding a model on the Catalog page
-              shows up here immediately and the model list follows the brand. */}
-          <div
-            className={`order-[9] flex-col gap-3 rounded-[20px] bg-surface p-3.5 md:flex md:rounded-none md:bg-transparent md:p-0 ${
-              more ? "flex" : "hidden"
-            }`}
-          >
-            <div className="grid grid-cols-2 gap-3">
+        {/* Parts and costs */}
+        <section className="border-t border-surface-border pt-4">
+          {sectionHead(
+            <IconPackage className={icon} />,
+            t("task.partsAndCosts"),
+            null,
+            toggleBtn(partsOpen, () => setPartsOpen((v) => !v), t("task.show"), "md:hidden")
+          )}
+          {!partsOpen && <p className="ml-6 mt-0.5 text-[13px] text-ink-faint md:hidden">{partsSummary}</p>}
+          <div className={`mt-3 flex-col gap-4 md:flex ${partsOpen ? "flex" : "hidden"}`}>
+            {!isNew && (
+              <div className="flex items-center gap-3">
+                <a
+                  href={`/print/task/${current!.id}`}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-sm font-medium text-ink-muted underline-offset-2 hover:underline"
+                >
+                  {t("task.previewReport")}
+                </a>
+                <DownloadPdfButton taskId={current!.id} />
+              </div>
+            )}
+            <TaskParts
+              taskId={current?.id}
+              editable={editable}
+              currencySymbol={CURRENCY_SYMBOLS[partsCurrency]}
+              draft={draftParts}
+              onDraftChange={setDraftParts}
+              onTotalsChange={(totals) => {
+                setPartsTotals(totals);
+                const prev = prevPartsTotal.current;
+                prevPartsTotal.current = totals.total;
+                if (prev === null) {
+                  // First report is the loaded list: if the saved cost is just
+                  // that list's total, keep following it.
+                  if (task?.parts_cost != null && Math.abs(totals.total - task.parts_cost) < 0.005) {
+                    setPartsCostText(null);
+                  }
+                } else if (Math.abs(prev - totals.total) > 0.0001) {
+                  // Parts were added/removed/repriced: follow the list again.
+                  setPartsCostText(null);
+                }
+              }}
+              companies={companies}
+              defaultBrandId={companyId}
+            />
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
               <div>
-                <label className="label">{t("task.city")}</label>
+                <label className="mb-1 block text-[13px] text-ink-muted">{t("task.partsCost")}</label>
+                {moneyField(t("task.partsCost"), partsCostShown, setPartsCostText, partsCurrency, setPartsCurrency)}
+              </div>
+              <div>
+                <label className="mb-1 block text-[13px] text-ink-muted">{t("task.serviceCharge")}</label>
+                {moneyField(t("task.serviceCharge"), serviceCharge, setServiceCharge, serviceCurrency, setServiceCurrency)}
+              </div>
+              <div className="col-span-2 sm:col-span-1">
+                <span className="mb-1 block text-[13px] text-ink-muted">{t("task.total")}</span>
+                <div className="flex h-10 items-center rounded-md bg-surface-soft px-3 text-[15px] font-semibold text-ink">
+                  {totalText || "—"}
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* City, brand and model: filled from the customer's machine, rarely touched */}
+        <section className="border-t border-surface-border pt-4">
+          {sectionHead(
+            <IconMapPin className={icon} />,
+            t("task.place"),
+            placeLine && !placeOpen ? (
+              <span className="hidden min-w-0 truncate text-sm text-ink-faint md:inline">{placeLine}</span>
+            ) : null,
+            toggleBtn(placeOpen, () => setPlaceOpen((v) => !v), placeLine ? t("task.change") : t("task.show"))
+          )}
+          {!placeOpen && placeLine && (
+            <p className="ml-6 mt-0.5 text-[13px] text-ink-faint md:hidden">{placeLine}</p>
+          )}
+          {placeOpen && (
+            <div className="mt-3 grid gap-3 sm:grid-cols-3">
+              <div>
+                <label className="mb-1 block text-[13px] text-ink-muted">{t("task.city")}</label>
                 <ComboSelect
                   value={cityId}
                   options={cities}
@@ -772,12 +786,8 @@ export default function TaskModal({
                 />
               </div>
               <div>
-                <label className="label">{t("customers.brand")}</label>
-                <select
-                  className="input"
-                  value={companyId}
-                  onChange={(e) => pickBrand(e.target.value)}
-                >
+                <label className="mb-1 block text-[13px] text-ink-muted">{t("customers.brand")}</label>
+                <select className="input" value={companyId} onChange={(e) => pickBrand(e.target.value)}>
                   <option value="">{t("customers.noBrand")}</option>
                   {companies.map((c) => (
                     <option key={c.id} value={c.id}>
@@ -786,27 +796,318 @@ export default function TaskModal({
                   ))}
                 </select>
               </div>
+              <div>
+                <label className="mb-1 block text-[13px] text-ink-muted">{t("task.model")}</label>
+                <ComboSelect
+                  value={modelId}
+                  options={brandModels}
+                  onChange={setModelId}
+                  onCreate={(name) => createModel(companyId, name)}
+                  emptyLabel={t("customers.noModel")}
+                  disabled={!companyId}
+                  disabledHint={t("customers.pickBrandFirst")}
+                />
+              </div>
             </div>
-            <div>
-              <label className="label">{t("task.model")}</label>
-              <ComboSelect
-                value={modelId}
-                options={brandModels}
-                onChange={setModelId}
-                onCreate={(name) => createModel(companyId, name)}
-                emptyLabel={t("customers.noModel")}
-                disabled={!companyId}
-                disabledHint={t("customers.pickBrandFirst")}
-              />
-            </div>
-          </div>
-        </div>
+          )}
+        </section>
+
+        {!isNew && (
+          <section className="border-t border-surface-border pt-4">
+            <TaskReports taskId={current!.id} editable={editable} />
+          </section>
+        )}
+
+        {!isNew && (
+          <section className="border-t border-surface-border pt-4">
+            <h3 className="mb-2 text-sm font-semibold text-ink-muted">{t("customers.properties")}</h3>
+            <CustomFields
+              entity="task"
+              recordId={current!.id}
+              canManage={canEditData(profile)}
+              canEditValues={editable}
+              hideNames={["Yer", "Makina", "Müdahale*", "Intervention*"]}
+            />
+          </section>
+        )}
       </div>
 
-      {error && (
-        <p className="alert-error mx-4 mb-4 md:mx-6">{error}</p>
+      {customerSheet && (
+        <CustomerSheet
+          customers={allCustomers}
+          value={customerId}
+          machines={machinesForCustomer}
+          companies={companies}
+          cities={cities}
+          models={models}
+          onPick={(id) => {
+            pickCustomer(id);
+            // Several machines: stay open so the right one can be picked.
+            if (customerMachines.filter((m) => m.customer_id === id).length <= 1) setCustomerSheet(false);
+          }}
+          onClear={() => {
+            setCustomerId("");
+            setMachinePickerOpen(false);
+            setCustomerSheet(false);
+          }}
+          onPickMachine={(m) => {
+            if (m) applyMachine(m);
+            else setMachinePickerOpen(false);
+            setCustomerSheet(false);
+          }}
+          onCreate={async (name) => {
+            const res = await createCustomer(name);
+            if (res?.id) setAddedCustomers((prev) => [...prev, { id: res.id!, name }]);
+            return res;
+          }}
+          onClose={() => setCustomerSheet(false)}
+        />
       )}
 
+      {peopleSheet && (
+        <Modal
+          title={t("task.assignees")}
+          onClose={() => setPeopleSheet(false)}
+          footer={
+            <div className="flex justify-end">
+              <button className="btn-primary h-11 px-6" onClick={() => setPeopleSheet(false)}>
+                {t("task.done")}
+              </button>
+            </div>
+          }
+        >
+          <AssigneeSection
+            isNew={isNew}
+            taskId={current?.id}
+            profile={profile}
+            engineers={engineers}
+            assignees={assignees}
+            setAssignees={setAssignees}
+          />
+        </Modal>
+      )}
+    </Modal>
+  );
+}
+
+// A borderless text box that grows with its text, like a Notion page title.
+function AutoText({
+  value,
+  onChange,
+  onEnter,
+  className = "",
+  ...rest
+}: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, "onChange" | "value"> & {
+  value: string;
+  onChange: (v: string) => void;
+  onEnter?: () => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${el.scrollHeight}px`;
+  }, [value]);
+  return (
+    <textarea
+      {...rest}
+      ref={ref}
+      rows={1}
+      value={value}
+      onChange={(e) => onChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (onEnter && e.key === "Enter") {
+          e.preventDefault();
+          onEnter();
+        }
+      }}
+      className={`block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-ink outline-none placeholder:text-ink-faint focus:ring-0 disabled:opacity-100 ${className}`}
+    />
+  );
+}
+
+const TILE_TONES = ["--tone-progress", "--tone-done", "--tone-purple", "--tone-orange", "--tone-yellow"];
+function tileTint(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const v = TILE_TONES[h % TILE_TONES.length];
+  return { background: `rgb(var(${v}) / 0.16)`, color: `rgb(var(${v}-ink))` };
+}
+function initials(name: string) {
+  // Only words that start with a letter: "DENTLAB /580DC" is "DE", not "D/".
+  const p = name.trim().split(/\s+/).filter((w) => /^\p{L}/u.test(w));
+  if (p.length === 0) return name.trim().slice(0, 2).toLocaleUpperCase("tr") || "?";
+  return (p.length === 1 ? p[0].slice(0, 2) : p[0][0] + p[1][0]).toLocaleUpperCase("tr");
+}
+
+// Choosing the customer: search, the list, "New customer", and — when the
+// customer has more than one machine — which machine this job is about.
+function CustomerSheet({
+  customers,
+  value,
+  machines,
+  companies,
+  cities,
+  models,
+  onPick,
+  onClear,
+  onPickMachine,
+  onCreate,
+  onClose,
+}: {
+  customers: CustomerLite[];
+  value: string;
+  machines: CustomerMachineLite[];
+  companies: Company[];
+  cities: City[];
+  models: MachineModel[];
+  onPick: (id: string) => void;
+  onClear: () => void;
+  onPickMachine: (m: CustomerMachineLite | null) => void;
+  onCreate: (name: string) => Promise<{ id?: string; error?: string } | undefined>;
+  onClose: () => void;
+}) {
+  const t = useT();
+  const [q, setQ] = useState("");
+  const [adding, setAdding] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const needle = q.trim().toLocaleLowerCase("tr");
+  const list = customers
+    .filter(
+      (c) =>
+        !needle ||
+        [c.name, c.location, c.contact_info, c.contact_person]
+          .filter(Boolean)
+          .some((f) => f!.toLocaleLowerCase("tr").includes(needle))
+    )
+    .slice(0, 80);
+  const showMachines = !!value && machines.length > 1;
+
+  async function create() {
+    const name = q.trim();
+    if (!name) return;
+    setBusy(true);
+    const res = await onCreate(name);
+    setBusy(false);
+    if (res?.error) return toastErr(res.error);
+    if (res?.id) {
+      setAdding(false);
+      onPick(res.id);
+    }
+  }
+
+  return (
+    <Modal title={t("task.customer")} onClose={onClose}>
+      {/* A steady height, so the sheet doesn't jump while the list filters. */}
+      <div className="flex min-h-[60vh] flex-col">
+        <label className="flex h-10 items-center gap-2 rounded-md bg-surface-soft px-3 text-ink-faint">
+          <IconSearch className="h-4 w-4 shrink-0" />
+          <input
+            autoFocus={!showMachines}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("task.searchCustomer")}
+            aria-label={t("task.searchCustomer")}
+            className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
+          />
+        </label>
+
+        {showMachines && (
+          <div className="mt-4">
+            <p className="mb-2 text-[13px] font-semibold text-ink-muted">{t("task.whichMachine")}</p>
+            <div className="flex flex-wrap gap-1.5">
+              {machines.map((m) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => onPickMachine(m)}
+                  className="inline-flex h-8 items-center rounded bg-[rgb(var(--tone-neutral)/0.14)] px-2.5 text-[13.5px] font-medium text-ink hover:bg-[rgb(var(--tone-progress)/0.16)]"
+                >
+                  {machineLabel(m, companies, cities, models)}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => onPickMachine(null)}
+                className="inline-flex h-8 items-center rounded bg-[rgb(var(--tone-neutral)/0.14)] px-2.5 text-[13.5px] font-medium text-ink-muted hover:text-ink"
+              >
+                {t("task.notAboutMachine")}
+              </button>
+            </div>
+          </div>
+        )}
+
+        <ul className="-mx-2 mt-3 flex flex-col">
+          {list.map((c) => {
+            const on = c.id === value;
+            const sub = [c.location, c.contact_info].filter(Boolean).join(". ");
+            return (
+              <li key={c.id}>
+                <button
+                  type="button"
+                  onClick={() => onPick(c.id)}
+                  className={`flex w-full items-center gap-3 rounded-md px-2 py-2 text-left hover:bg-surface-soft ${
+                    on ? "bg-surface-soft" : ""
+                  }`}
+                >
+                  <span
+                    className="grid h-9 w-9 shrink-0 place-items-center rounded-lg text-[12.5px] font-semibold"
+                    style={tileTint(c.name)}
+                  >
+                    {initials(c.name)}
+                  </span>
+                  <span className="flex min-w-0 flex-1 flex-col">
+                    <span className="text-[15px] font-medium text-ink">{c.name}</span>
+                    {sub && <span className="text-[13px] text-ink-muted">{sub}</span>}
+                  </span>
+                  {on && <IconCheck className="h-[18px] w-[18px] shrink-0 text-brand-600" />}
+                </button>
+              </li>
+            );
+          })}
+          {list.length === 0 && <li className="px-2 py-3 text-sm text-ink-faint">{t("task.noMatch")}</li>}
+        </ul>
+
+        <div className="mt-2 border-t border-surface-border pt-2">
+          {adding ? (
+            <div className="flex gap-2">
+              <input
+                className="input flex-1"
+                autoFocus
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={t("task.newCustomer")}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") {
+                    e.preventDefault();
+                    create();
+                  }
+                }}
+              />
+              <button className="btn-primary shrink-0 px-4" onClick={create} disabled={busy || !q.trim()}>
+                {busy ? t("common.saving") : t("common.add")}
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={() => setAdding(true)}
+              className="flex w-full items-center gap-3 rounded-md px-0 py-2 text-[15px] font-medium text-brand-600"
+            >
+              <span className="grid h-9 w-9 place-items-center rounded-lg border border-dashed border-brand-600/40">
+                <IconPlus className="h-[18px] w-[18px]" />
+              </span>
+              {t("task.newCustomer")}
+            </button>
+          )}
+          {value && (
+            <button type="button" onClick={onClear} className="mt-1 py-2 text-[13px] text-ink-faint underline">
+              {t("task.removeCustomer")}
+            </button>
+          )}
+        </div>
+      </div>
     </Modal>
   );
 }

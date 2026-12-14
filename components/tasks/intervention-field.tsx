@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { upsertFieldValue } from "@/app/(app)/fields/actions";
-import type { FieldDefinition } from "@/lib/customFields";
+import { tagClasses, type FieldDefinition } from "@/lib/customFields";
 import { translateFieldLabel } from "@/lib/i18n/dictionary";
 import { useLanguage } from "@/lib/i18n/provider";
 import { toastErr } from "@/lib/toast";
@@ -20,10 +20,13 @@ export default function InterventionField({
   recordId,
   disabled,
   onPick,
+  render,
 }: {
   recordId?: string;
   disabled?: boolean;
   onPick: (fieldId: string, optionId: string) => void;
+  /** Lay the options out as the caller likes (the task form puts them in a property row). */
+  render?: (chips: React.ReactNode) => React.ReactNode;
 }) {
   const { lang } = useLanguage();
   const [def, setDef] = useState<FieldDefinition | null>(null);
@@ -77,11 +80,42 @@ export default function InterventionField({
   }
 
   const label = translateFieldLabel(def.label, lang);
+  const options = def.options;
+  if (render) {
+    // Flat chips: the picked one takes its option colour, the rest stay grey.
+    return (
+      <>
+        {render(
+          <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
+            {options.map((o) => {
+              const on = value === o.id;
+              const text = translateFieldLabel(o.label, lang);
+              return (
+                <button
+                  key={o.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={on}
+                  disabled={disabled}
+                  onClick={() => pick(o.id)}
+                  className={`inline-flex h-7 items-center rounded px-2 text-[13px] font-medium transition disabled:opacity-60 ${
+                    on ? tagClasses(o.color) : "bg-[rgb(var(--tone-neutral)/0.14)] text-ink-muted hover:text-ink"
+                  }`}
+                >
+                  {text.charAt(0).toUpperCase() + text.slice(1)}
+                </button>
+              );
+            })}
+          </div>
+        )}
+      </>
+    );
+  }
   return (
     <div>
       <span className="label">{label}</span>
       <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-1.5">
-        {def.options.map((o) => {
+        {options.map((o) => {
           const on = value === o.id;
           return (
             <button

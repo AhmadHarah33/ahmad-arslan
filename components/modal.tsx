@@ -8,6 +8,12 @@ import { createPortal } from "react-dom";
 // for the last few ms before unmount, which is imperceptible.
 const CLOSE_MS = 220;
 
+// Open dialogs, newest last. A sheet opened from a form (the customer picker)
+// sits on top of it: Escape should close only that sheet, and the page must
+// stay locked until the last dialog is gone.
+const openStack: number[] = [];
+let nextId = 0;
+
 export default function Modal({
   title,
   onClose,
@@ -55,14 +61,17 @@ export default function Modal({
 
   useEffect(() => {
     setMounted(true);
+    const id = ++nextId;
+    openStack.push(id);
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") requestClose();
+      if (e.key === "Escape" && openStack[openStack.length - 1] === id) requestClose();
     };
     document.addEventListener("keydown", onKey);
     document.body.style.overflow = "hidden";
     return () => {
       document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
+      openStack.splice(openStack.indexOf(id), 1);
+      if (openStack.length === 0) document.body.style.overflow = "";
       if (closeTimer.current) clearTimeout(closeTimer.current);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps

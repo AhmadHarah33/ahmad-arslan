@@ -144,7 +144,10 @@ export default function TaskParts({
   useEffect(() => {
     const total = rows.reduce((sum, r) => sum + (parseAmount(r.priceText) ?? 0) * r.quantity, 0);
     notify.current?.({ count: rows.length, total });
-  }, [rows]);
+    // `rows` is rebuilt every render in draft mode; depend on its sources so
+    // reporting totals doesn't re-render the form in a loop.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [local, draft, used]);
 
   const { run: attachPart, pending: busy } = useAction(addTaskPart);
   const { run: detachPart } = useAction(removeTaskPart);
