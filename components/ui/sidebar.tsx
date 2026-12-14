@@ -90,20 +90,21 @@ export const DesktopSidebar = ({
   children,
   ...props
 }: React.ComponentProps<typeof motion.div>) => {
-  const { open, setOpen, animate } = useSidebar();
+  // Opens and closes only on the collapse button (no hover): passing the
+  // mouse near the edge never moves the page.
+  const { open, animate } = useSidebar();
   return (
     <>
       <motion.div
         className={cn(
-          "h-full px-4 py-4 hidden  md:flex md:flex-col w-[300px] shrink-0",
+          "h-full px-3 py-3 hidden md:flex md:flex-col w-[240px] shrink-0",
           className
         )}
-        initial={{ width: animate ? "68px" : "300px" }}
+        initial={false}
         animate={{
-          width: animate ? (open ? "300px" : "68px") : "300px",
+          width: animate ? (open ? "240px" : "60px") : "240px",
         }}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
+        transition={{ duration: 0.2, ease: "easeOut" }}
         {...props}
       >
         {children}
@@ -173,6 +174,8 @@ export const SidebarLink = ({
   active?: boolean;
 }) => {
   const { open, animate } = useSidebar();
+  // Collapsed to icons: the name shows on pointing and is read out.
+  const tip = animate && !open ? { title: link.label, "aria-label": link.label } : {};
   const classes = cn(
     "flex items-center justify-start gap-2  group/sidebar py-2 w-full text-left",
     className
@@ -186,7 +189,7 @@ export const SidebarLink = ({
           display: animate ? (open ? "inline-block" : "none") : "inline-block",
           opacity: animate ? (open ? 1 : 0) : 1,
         }}
-        className="text-ink text-sm group-hover/sidebar:translate-x-1 transition duration-150 whitespace-pre inline-block !p-0 !m-0"
+        className="text-ink text-sm whitespace-pre inline-block !p-0 !m-0"
       >
         {link.label}
       </motion.span>
@@ -198,12 +201,13 @@ export const SidebarLink = ({
       prefetch
       aria-current={active ? "page" : undefined}
       className={classes}
+      {...tip}
       {...props}
     >
       {body}
     </Link>
   ) : (
-    <button type="button" onClick={link.onClick} className={classes} {...props}>
+    <button type="button" onClick={link.onClick} className={classes} {...tip} {...props}>
       {body}
     </button>
   );

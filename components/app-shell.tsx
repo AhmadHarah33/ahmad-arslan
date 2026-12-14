@@ -102,7 +102,18 @@ export default function AppShell({
   const [searchOpen, setSearchOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
-  const [railOpen, setRailOpen] = useState(false);
+  // Desktop sidebar: open by default, collapsed to icons with the « button
+  // (or Ctrl+\). The choice is remembered on this computer.
+  const [railOpen, setRailOpenState] = useState(true);
+  useEffect(() => {
+    if (localStorage.getItem("sidebar.open") === "0") setRailOpenState(false);
+  }, []);
+  const setRailOpen: React.Dispatch<React.SetStateAction<boolean>> = (v) =>
+    setRailOpenState((prev) => {
+      const next = typeof v === "function" ? v(prev) : v;
+      localStorage.setItem("sidebar.open", next ? "1" : "0");
+      return next;
+    });
   const userMenuRef = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ThemeMode>(
     (profile.theme_mode as ThemeMode) ?? "light"
@@ -120,6 +131,10 @@ export default function AppShell({
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         setSearchOpen((v) => !v);
+      }
+      if ((e.metaKey || e.ctrlKey) && e.key === "\\") {
+        e.preventDefault();
+        setRailOpen((v) => !v);
       }
       if (e.key === "Escape") setUserMenuOpen(false);
     };
@@ -199,33 +214,32 @@ export default function AppShell({
       <div className="app-bg" aria-hidden="true" />
 
       <div className="flex min-h-screen gap-3 md:pr-3">
-        {/* Desktop sidebar (Aceternity): an icon rail that opens on hover. The
-            slot keeps the rail's width so the page never shifts; the panel
-            grows over the page instead of pushing it. */}
-        <div className="relative z-40 hidden w-[68px] shrink-0 md:block">
-          {/* Softly blurs the page while the rail is open. Hidden (not just
-              transparent) when closed so it costs nothing at rest. */}
-          <div
-            aria-hidden="true"
-            className={`pointer-events-none fixed inset-0 bg-black/10 backdrop-blur-[3px] transition-[opacity,visibility] duration-300 ${
-              railOpen ? "visible opacity-100" : "invisible opacity-0"
-            }`}
-          />
+        {/* Desktop sidebar: a plain fixed column that makes room for itself
+            (the page moves over, nothing is covered). Collapses to icons. */}
+        <div className="relative z-40 hidden shrink-0 md:block">
           <div className="sticky top-0 h-screen">
             <Sidebar open={railOpen} setOpen={setRailOpen}>
-              <DesktopSidebar className="card absolute inset-y-0 left-0 z-40 justify-between gap-6 rounded-l-none rounded-r-[24px] border-l-0">
+              <DesktopSidebar className="justify-between gap-4 border-r border-surface-border bg-surface-soft">
                 <div className="no-scrollbar flex min-h-0 flex-1 flex-col overflow-x-hidden overflow-y-auto">
-                  {/* Brand */}
-                  <Link href="/" className="flex items-center gap-2.5 pt-1">
-                    {railOpen ? (
-                      <>
-                        <MarsTile size={56} />
-                        <MarsWordmark size={20} />
-                      </>
-                    ) : (
-                      <MarsTile size={36} />
-                    )}
-                  </Link>
+                  {/* Brand, and the collapse button */}
+                  <div className={`flex items-center gap-1 pt-1 ${railOpen ? "" : "flex-col gap-2"}`}>
+                    <Link href="/" className="flex min-w-0 flex-1 items-center gap-2.5 px-0.5">
+                      <MarsTile size={railOpen ? 34 : 34} />
+                      {railOpen && <MarsWordmark size={15} />}
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => setRailOpen((v) => !v)}
+                      aria-label={railOpen ? t("shell.collapse") : t("shell.expand")}
+                      title={`${railOpen ? t("shell.collapse") : t("shell.expand")} (Ctrl+\\)`}
+                      aria-expanded={railOpen}
+                      className="icon-btn h-8 w-8 shrink-0 text-ink-faint hover:text-ink"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform ${railOpen ? "" : "rotate-180"}`} aria-hidden="true">
+                        <path d="m11 17-5-5 5-5M18 17l-5-5 5-5" />
+                      </svg>
+                    </button>
+                  </div>
 
                   {/* Pages */}
                   <nav className="mt-6 flex flex-col gap-1">
@@ -251,8 +265,8 @@ export default function AppShell({
                           }}
                           active={on}
                           className={cn(
-                            "min-w-0 flex-1 rounded-xl px-2",
-                            on && "bg-brand-600/10"
+                            "min-w-0 flex-1 rounded-md px-2.5 py-2 transition hover:bg-ink/[0.05]",
+                            on && "bg-ink/[0.07] font-semibold"
                           )}
                         />
                       );
@@ -335,7 +349,7 @@ export default function AppShell({
                 </div>
 
                 {/* Bottom: light/dark, settings, account */}
-                <div className="flex flex-col gap-1 border-t border-surface-border pt-2">
+                <div className="flex flex-col gap-1 border-t border-surface-border pt-3">
                   <NotificationsBell variant="row" label={railOpen ? t("notif.title") : undefined} />
                   <SidebarLink
                     link={{
@@ -348,7 +362,7 @@ export default function AppShell({
                           <MoonIcon className="h-5 w-5 shrink-0 text-ink-muted" />
                         ),
                     }}
-                    className="rounded-xl px-2"
+                    className="rounded-md px-2.5 py-2 transition hover:bg-ink/[0.05]"
                   />
                   <SidebarLink
                     link={{
@@ -356,7 +370,7 @@ export default function AppShell({
                       onClick: () => openSettings(),
                       icon: <GearIcon className="h-5 w-5 shrink-0 text-ink-muted" />,
                     }}
-                    className="rounded-xl px-2"
+                    className="rounded-md px-2.5 py-2 transition hover:bg-ink/[0.05]"
                   />
 
                   {/* Account — click for the sign-out menu */}
