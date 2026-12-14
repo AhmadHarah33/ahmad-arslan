@@ -6,8 +6,8 @@ import type { ActionItem } from "@/lib/home-actions";
 import { useLanguage, useT } from "@/lib/i18n/provider";
 import type { OrganizerData } from "@/lib/dashboard.organizer";
 import type { SharedLink } from "@/lib/shared-links";
-import { CountUp, Reveal, useInView } from "@/components/dashboard/motion";
-import { Attention, CARD, DataCard } from "@/components/dashboard/head-home";
+import { useInView } from "@/components/dashboard/motion";
+import { Approvals, DataCard, HomeHeader, Overview, cap } from "@/components/dashboard/head-home";
 
 // Home screen for the Organizer: the approvals queue first (approving deducts
 // stock and unblocks engineers), then payments, visits, warranty and stock.
@@ -35,184 +35,59 @@ export default function OrganizerHome({
   const t = useT();
   const { lang } = useLanguage();
   const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  const eyebrow = new Date(`${today}T00:00:00Z`).toLocaleDateString(locale, {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
   const money = (n: number) =>
     n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const first = data.overdue.money[0];
 
+  // The approvals queue first (approving deducts stock and unblocks
+  // engineers), then money, visits and stock; the numbers sit in a narrow
+  // column on desktop, below the work on a phone.
   return (
-    <div className="space-y-4">
-      <Reveal>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-ink-muted sm:text-[13px]">{eyebrow}</p>
-            <h1 className="text-[28px] font-medium tracking-tight text-ink sm:text-4xl">
-              {greeting.hello}, <span className="text-ink-faint">{greeting.name}</span>
-            </h1>
-          </div>
-          <Link
-            href="/agreements/new"
-            className="btn-primary min-h-[48px] rounded-full px-5 transition active:scale-95"
-          >
-            <span aria-hidden className="text-lg leading-none">
-              +
-            </span>
-            {t("dash.newAgreement")}
-          </Link>
-        </div>
-      </Reveal>
+    <div className="mx-auto max-w-[1080px] pb-4 md:pt-4">
+      <HomeHeader greeting={greeting} today={today} locale={locale} action={{ href: "/agreements/new", label: t("dash.newAgreement") }} />
 
-      {/* What is waiting on me: each card opens exactly that list or item. */}
-      <Reveal delay={40}>
-        <ActionCards items={actions} />
-      </Reveal>
-
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-[1.05fr_1.4fr]">
-        <Reveal delay={80}>
-          <Queue data={data} />
-        </Reveal>
-        <Reveal delay={160}>
+      <div className="mt-8 grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-8">
+          <ActionCards items={actions} />
+          <Approvals data={data} />
           <Collected data={data} money={money} locale={locale} />
-        </Reveal>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-5">
-        <Reveal delay={120}>
-          <Attention
-            href="/agreements"
-            label={t("org.overduePayments")}
-            value={
-              first ? (
-                <CountUp
-                  value={first.amount}
-                  decimals={2}
-                  mutedDecimals
-                  prefix={first.symbol}
-                  format={money}
-                />
-              ) : (
-                <CountUp value={0} decimals={2} mutedDecimals prefix="€" format={money} />
-              )
-            }
-            foot={
-              <>
-                <b className={data.overdue.count ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
-                  {data.overdue.count}
-                </b>{" "}
-                {t("head.agreements")}
-              </>
-            }
-          />
-        </Reveal>
-        <Reveal delay={180}>
-          <Attention
-            href="/agreements"
-            label={t("org.visitsWeek")}
-            value={<CountUp value={data.visitsWeek.total} />}
-            foot={
-              <>
-                <b className={data.visitsWeek.late ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
-                  {data.visitsWeek.late}
-                </b>{" "}
-                {t("org.late")}
-              </>
-            }
-          />
-        </Reveal>
-        <Reveal delay={240}>
-          <Attention
-            href="/agreements"
-            label={t("dash.warrantyEnding")}
-            value={<CountUp value={data.warrantyEnding} />}
-            foot={t("org.within30")}
-          />
-        </Reveal>
-        <Reveal delay={300}>
-          <Attention
-            href="/spare-parts"
-            label={t("dash.lowStock")}
-            value={<CountUp value={data.lowStock.count} />}
-            foot={
-              <>
-                <b className={data.lowStock.out ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
-                  {data.lowStock.out}
-                </b>{" "}
-                {t("org.outOfStock")}
-              </>
-            }
-          />
-        </Reveal>
-        <Reveal delay={360} className="col-span-2 xl:col-span-1">
-          <DataCard links={links} canEdit={canEditLinks} />
-        </Reveal>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 xl:grid-cols-[1.2fr_1fr_1fr]">
-        <Reveal delay={120} className="lg:col-span-2 xl:col-span-1">
-          <Stock data={data} />
-        </Reveal>
-        <Reveal delay={200}>
-          <ComingUp data={data} locale={locale} />
-        </Reveal>
-        <Reveal delay={280}>
           <Chase data={data} money={money} locale={locale} />
-        </Reveal>
+          <ComingUp data={data} locale={locale} />
+          <Stock data={data} />
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-8">
+          <Overview
+            title={t("nav.agreements")}
+            rows={[
+              {
+                label: t("org.overduePayments"),
+                value: `${first?.symbol ?? "€"}${money(first?.amount ?? 0)}`,
+                note: `${data.overdue.count} ${t("head.agreements")}`,
+                alert: data.overdue.count > 0,
+                href: "/agreements",
+              },
+              {
+                label: t("org.visitsWeek"),
+                value: data.visitsWeek.total,
+                note: data.visitsWeek.late ? `${data.visitsWeek.late} ${t("org.late")}` : undefined,
+                alert: data.visitsWeek.late > 0,
+                href: "/agreements",
+              },
+              { label: t("dash.warrantyEnding"), value: data.warrantyEnding, note: t("org.within30"), href: "/agreements" },
+            ]}
+          />
+          <Overview
+            title={t("nav.parts")}
+            rows={[
+              { label: t("dash.lowStock"), value: data.lowStock.count, href: "/spare-parts" },
+              { label: cap(t("org.outOfStock")), value: data.lowStock.out, alert: data.lowStock.out > 0, href: "/spare-parts" },
+            ]}
+          />
+          <DataCard links={links} canEdit={canEditLinks} />
+        </aside>
       </div>
     </div>
-  );
-}
-
-/* ----------------------------- Approvals queue ---------------------------- */
-
-function Queue({ data }: { data: OrganizerData }) {
-  const t = useT();
-  return (
-    <section className="inv flex h-full flex-col gap-4 rounded-[28px] bg-ink p-5 text-surface sm:rounded-[32px] sm:p-7">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <span className="block text-sm opacity-75 sm:text-[15px]">{t("head.waitingApproval")}</span>
-          <CountUp
-            value={data.approvalsTotal}
-            className="text-[64px] font-semibold leading-[0.95] tracking-[-0.05em] sm:text-[88px] [&_.text-ink-faint]:text-surface [&_.text-ink-faint]:opacity-45"
-          />
-        </div>
-        {data.approvalsTotal > 0 && (
-          <span className="rounded-full bg-[rgb(var(--tone-warn)/0.25)] px-3.5 py-1.5 text-xs font-bold text-[rgb(var(--tone-warn))] sm:text-[13px]">
-            {t("head.stockPending")}
-          </span>
-        )}
-      </div>
-      {data.approvals.length === 0 ? (
-        <p className="py-6 text-center text-sm opacity-70">{t("head.allClear")}</p>
-      ) : (
-        <div className="flex flex-col">
-          {data.approvals.map((a) => (
-            <div key={a.id} className="flex items-center gap-3 border-t border-surface/25 py-3">
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-[15px] font-semibold">{a.title}</span>
-                <span className="block truncate text-[13px] opacity-70">{a.people}</span>
-              </span>
-              {a.parts > 0 && (
-                <span className="shrink-0 rounded-full border border-surface/35 px-3 py-1 text-xs">
-                  {a.parts} {a.parts === 1 ? t("head.part") : t("head.parts")}
-                </span>
-              )}
-              <Link
-                href={`/tasks?task=${a.id}`}
-                className="done-btn flex min-h-[44px] shrink-0 items-center rounded-full px-5 text-sm font-semibold transition active:scale-95"
-              >
-                {t("head.review")}
-              </Link>
-            </div>
-          ))}
-        </div>
-      )}
-    </section>
   );
 }
 
@@ -235,31 +110,21 @@ function Collected({
     new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", month: "short" });
 
   return (
-    <section className={`${CARD} flex h-full flex-col gap-5 p-5 sm:rounded-[32px] sm:p-7`}>
+    <section className="flex flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <span className="block text-sm text-ink-muted sm:text-[15px]">{t("org.collected")}</span>
-          <div className="flex flex-wrap items-end gap-3">
-            <CountUp
-              value={c.paid}
-              decimals={2}
-              mutedDecimals
-              prefix={c.symbol}
-              format={money}
-              className="text-[44px] font-semibold leading-none tracking-[-0.04em] text-ink sm:text-[60px]"
-            />
+          <h2 className="text-sm font-semibold text-ink-muted">{t("org.collected")}</h2>
+          <p className="mt-1 flex flex-wrap items-baseline gap-x-2.5">
+            <span className="text-[28px] font-semibold tabular-nums tracking-[-0.02em] text-ink">
+              {c.symbol}
+              {money(c.paid)}
+            </span>
             {c.pct != null && (
-              <span
-                className="mb-1 flex items-center gap-1.5 rounded-full border border-surface-border px-3 py-1 text-[13px] font-semibold"
-                style={{ color: "rgb(var(--tone-done-ink))" }}
-              >
-                <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                  <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
-                </svg>
+              <span className="text-[13px] font-medium" style={{ color: "rgb(var(--tone-done-ink))" }}>
                 {c.pct}% {t("org.paidShare")}
               </span>
             )}
-          </div>
+          </p>
         </div>
         <div className="flex flex-wrap items-center gap-3.5 text-[13px] text-ink-muted">
           {[
@@ -268,14 +133,14 @@ function Collected({
             [t("org.overdue"), STUCK],
           ].map(([name, color]) => (
             <span key={name} className="flex items-center gap-1.5">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ background: color }} />
+              <span className="h-2 w-2 rounded-sm" style={{ background: color }} />
               {name}
             </span>
           ))}
         </div>
       </div>
 
-      <div ref={ref} className="flex h-[150px] items-end gap-2.5 sm:gap-3">
+      <div ref={ref} className="flex h-[130px] items-end gap-2.5 sm:gap-4">
         {c.months.map((m, i) => {
           const parts = [
             { v: m.overdue, color: STUCK },
@@ -291,7 +156,7 @@ function Collected({
                     p.v > 0 && (
                       <span
                         key={j}
-                        className="block w-full origin-bottom rounded-[10px]"
+                        className="block w-full origin-bottom rounded-[3px]"
                         title={money(p.v)}
                         style={{
                           height: `${(p.v / max) * 100}%`,
@@ -321,17 +186,17 @@ function Stock({ data }: { data: OrganizerData }) {
   const t = useT();
   const [ref, seen] = useInView<HTMLDivElement>();
   return (
-    <section className={`${CARD} flex h-full flex-col gap-1 p-5 sm:p-[22px]`}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">{t("dash.lowStock")}</h2>
-        <Link href="/spare-parts" className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-ink-muted hover:text-ink">
-          {t("org.orderList")} ›
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-ink-muted">{t("dash.lowStock")}</h2>
+        <Link href="/spare-parts" className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-ink-muted transition hover:bg-surface-soft hover:text-ink">
+          {t("org.orderList")}
         </Link>
       </div>
       {data.lowStock.items.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-faint">{t("dash.allStocked")}</p>
+        <p className="py-3 text-sm text-ink-faint">{t("dash.allStocked")}</p>
       ) : (
-        <div ref={ref}>
+        <div ref={ref} className="mt-1 divide-y divide-surface-border border-y border-surface-border">
           {data.lowStock.items.map((p, i) => {
             const out = p.qty <= 0;
             const frac = Math.min(1, Math.max(0.04, p.qty / Math.max(1, p.min)));
@@ -339,13 +204,13 @@ function Stock({ data }: { data: OrganizerData }) {
               <Link
                 key={p.id}
                 href="/spare-parts"
-                className="flex items-center gap-3 border-t border-surface-border py-3 transition first:border-t-0 hover:opacity-80"
+                className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition hover:bg-surface-soft"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
-                  <span className="block truncate text-xs text-ink-muted">{p.sub}</span>
+                  <span className="block truncate text-[15px] font-medium text-ink">{p.name}</span>
+                  <span className="block truncate text-[13px] text-ink-muted">{p.sub}</span>
                 </span>
-                <span className="hidden h-2 w-20 shrink-0 overflow-hidden rounded-full bg-surface-soft sm:block">
+                <span className="hidden h-1.5 w-20 shrink-0 overflow-hidden rounded-full bg-surface-soft sm:block">
                   <span
                     className="block h-full origin-left rounded-full"
                     style={{
@@ -357,7 +222,7 @@ function Stock({ data }: { data: OrganizerData }) {
                   />
                 </span>
                 <span
-                  className="shrink-0 rounded-full px-2.5 py-0.5 text-xs font-bold"
+                  className="shrink-0 rounded px-2 py-0.5 text-xs font-medium"
                   style={{
                     background: out ? "rgb(var(--tone-stuck) / 0.12)" : "rgb(var(--tone-warn) / 0.16)",
                     color: out ? "rgb(var(--tone-stuck-ink))" : "rgb(var(--tone-warn-ink))",
@@ -379,17 +244,11 @@ function Stock({ data }: { data: OrganizerData }) {
 function DateChip({ iso, locale, late }: { iso: string; locale: string; late?: boolean }) {
   const d = new Date(`${iso}T00:00:00Z`);
   const f = (o: Intl.DateTimeFormatOptions) => d.toLocaleDateString(locale, { timeZone: "UTC", ...o });
+  const tone = late ? { color: "rgb(var(--tone-stuck-ink))" } : undefined;
   return (
-    <span
-      className="flex h-[46px] w-[46px] shrink-0 flex-col items-center justify-center rounded-[14px] leading-[1.05]"
-      style={
-        late
-          ? { background: "rgb(var(--tone-stuck) / 0.12)", color: "rgb(var(--tone-stuck-ink))" }
-          : { background: "rgb(var(--surface-soft))" }
-      }
-    >
-      <b className="text-base">{f({ day: "numeric" })}</b>
-      <span className="text-[9px] font-bold uppercase">{f({ month: "short" }).replace(".", "")}</span>
+    <span className="w-10 shrink-0 text-center leading-tight" style={tone}>
+      <b className={`block text-lg font-semibold ${late ? "" : "text-ink"}`}>{f({ day: "numeric" })}</b>
+      <span className={`block text-xs ${late ? "" : "text-ink-muted"}`}>{f({ month: "short" }).replace(".", "")}</span>
     </span>
   );
 }
@@ -397,34 +256,36 @@ function DateChip({ iso, locale, late }: { iso: string; locale: string; late?: b
 function ComingUp({ data, locale }: { data: OrganizerData; locale: string }) {
   const t = useT();
   return (
-    <section className={`${CARD} flex h-full flex-col gap-1 p-5 sm:p-[22px]`}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">{t("org.comingUp")}</h2>
-        <Link href="/agreements" className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-ink-muted hover:text-ink">
-          {t("org.all")} ›
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-ink-muted">{t("org.comingUp")}</h2>
+        <Link href="/agreements" className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-ink-muted transition hover:bg-surface-soft hover:text-ink">
+          {t("org.all")}
         </Link>
       </div>
       {data.comingUp.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-faint">{t("dash.noUpcoming")}</p>
+        <p className="py-3 text-sm text-ink-faint">{t("dash.noUpcoming")}</p>
       ) : (
-        data.comingUp.map((v) => (
+        <div className="mt-1 divide-y divide-surface-border border-y border-surface-border">
+        {data.comingUp.map((v) => (
           <Link
             key={v.key}
             href="/agreements"
-            className="flex items-center gap-3 border-t border-surface-border py-2.5 transition first:border-t-0 hover:opacity-80"
+            className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition hover:bg-surface-soft"
           >
             <DateChip iso={v.date} locale={locale} late={v.late} />
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{v.name}</span>
+              <span className="block truncate text-[15px] font-medium text-ink">{v.name}</span>
               <span
-                className="block truncate text-xs"
+                className="block truncate text-[13px]"
                 style={{ color: v.late ? "rgb(var(--tone-stuck-ink))" : "rgb(var(--ink-muted))" }}
               >
                 {v.sub}
               </span>
             </span>
           </Link>
-        ))
+        ))}
+        </div>
       )}
     </section>
   );
@@ -449,28 +310,29 @@ function Chase({
       month: "short",
     });
   return (
-    <section className={`${CARD} flex h-full flex-col gap-1 p-5 sm:p-[22px]`}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">{t("org.chase")}</h2>
-        <Link href="/agreements" className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-ink-muted hover:text-ink">
-          {t("org.all")} ›
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="text-sm font-semibold text-ink-muted">{t("org.chase")}</h2>
+        <Link href="/agreements" className="-mr-2 flex min-h-[36px] items-center rounded-md px-2 text-[13px] font-medium text-ink-muted transition hover:bg-surface-soft hover:text-ink">
+          {t("org.all")}
         </Link>
       </div>
       {data.chase.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-faint">{t("ag.noPayments")}</p>
+        <p className="py-3 text-sm text-ink-faint">{t("ag.noPayments")}</p>
       ) : (
-        data.chase.map((p) => {
+        <div className="mt-1 divide-y divide-surface-border border-y border-surface-border">
+        {data.chase.map((p) => {
           const late = p.overdueDays != null;
           return (
             <Link
               key={p.id}
               href={`/agreements/${p.id}/edit`}
-              className="flex items-center gap-3 border-t border-surface-border py-3 transition first:border-t-0 hover:opacity-80"
+              className="-mx-2 flex items-center gap-3 rounded-md px-2 py-2 transition hover:bg-surface-soft"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-semibold text-ink">{p.name}</span>
+                <span className="block truncate text-[15px] font-medium text-ink">{p.name}</span>
                 <span
-                  className="block truncate text-xs"
+                  className="block truncate text-[13px]"
                   style={{ color: late ? "rgb(var(--tone-stuck-ink))" : "rgb(var(--tone-warn-ink))" }}
                 >
                   {late
@@ -480,13 +342,14 @@ function Chase({
                       : t("ag.noDueDate")}
                 </span>
               </span>
-              <b className="shrink-0 text-[15px] tabular-nums text-ink">
+              <b className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
                 {p.symbol}
                 {money(p.amount)}
               </b>
             </Link>
           );
-        })
+        })}
+        </div>
       )}
     </section>
   );

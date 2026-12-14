@@ -7,7 +7,7 @@ import type { ActionItem } from "@/lib/home-actions";
 import { useLanguage, useT } from "@/lib/i18n/provider";
 import { statusKey } from "@/lib/i18n/task-keys";
 import type { HeadData } from "@/lib/dashboard.head";
-import { CountUp, Reveal, useInView } from "@/components/dashboard/motion";
+import { useInView } from "@/components/dashboard/motion";
 import SharedLinksCard from "@/components/dashboard/shared-links-card";
 import type { SharedLink } from "@/lib/shared-links";
 
@@ -20,7 +20,84 @@ const ACTIVE = "rgb(var(--tone-warn))";
 const TODO = "rgb(var(--tone-neutral))";
 const STUCK = "rgb(var(--tone-stuck))";
 
-export const CARD = "rounded-[28px] dark-card border border-surface-border bg-surface shadow-card";
+export const cap = (s: string) => s.charAt(0).toLocaleUpperCase() + s.slice(1);
+
+export const CARD = "rounded-lg border border-surface-border bg-surface";
+
+// One labelled number in a right-hand summary list; the whole row opens the
+// list behind it.
+export type OverviewRow = {
+  label: string;
+  value: React.ReactNode;
+  href: string;
+  note?: React.ReactNode;
+  alert?: boolean;
+};
+
+export function Overview({ title, rows }: { title: string; rows: OverviewRow[] }) {
+  return (
+    <section>
+      <h2 className="text-sm font-semibold text-ink-muted">{title}</h2>
+      <dl className="mt-2 divide-y divide-surface-border border-y border-surface-border">
+        {rows.map((r) => (
+          <Link
+            key={r.label}
+            href={r.href}
+            className="-mx-2 flex items-baseline justify-between gap-3 rounded-md px-2 py-2 text-sm transition hover:bg-surface-soft"
+          >
+            <dt className="min-w-0 truncate text-ink-muted">{r.label}</dt>
+            <dd className="shrink-0 text-right">
+              <span
+                className="font-semibold tabular-nums text-ink"
+                style={r.alert ? { color: "rgb(var(--tone-stuck-ink))" } : undefined}
+              >
+                {r.value}
+              </span>
+              {r.note && <span className="ml-1.5 text-[13px] text-ink-muted">{r.note}</span>}
+            </dd>
+          </Link>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+// The plain page header every home shares: greeting, date, one blue action.
+export function HomeHeader({
+  greeting,
+  today,
+  locale,
+  action,
+}: {
+  greeting: { hello: string; name: string };
+  today: string;
+  locale: string;
+  action: { href: string; label: string };
+}) {
+  const date = new Date(`${today}T00:00:00Z`).toLocaleDateString(locale, {
+    timeZone: "UTC",
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+  });
+  return (
+    <div className="flex items-end justify-between gap-3">
+      <div className="min-w-0">
+        <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink">
+          {greeting.hello}, {greeting.name}
+        </h1>
+        <p className="mt-1 text-[15px] text-ink-muted">{date}</p>
+      </div>
+      <Link href={action.href} className="btn-primary h-9 shrink-0 gap-1.5 px-3.5 py-0">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-4 w-4" aria-hidden="true">
+          <path d="M12 5v14M5 12h14" />
+        </svg>
+        <span className="hidden sm:inline">{action.label}</span>
+        <span className="sm:hidden">{action.label.split(" ")[0]}</span>
+      </Link>
+    </div>
+  );
+}
 
 export default function HeadHome({
   actions,
@@ -40,119 +117,64 @@ export default function HeadHome({
   const t = useT();
   const { lang } = useLanguage();
   const locale = lang === "tr" ? "tr-TR" : "en-GB";
-  const eyebrow = new Date(`${today}T00:00:00Z`).toLocaleDateString(locale, {
-    timeZone: "UTC",
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
+  const first = data.overdue.money[0];
+  const money = first
+    ? `${first.symbol}${first.amount.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    : "€0";
 
+  // Same plain page as the engineer's: the work on the left, the numbers in a
+  // narrow column on the right.
   return (
-    <div className="space-y-4">
-      <Reveal>
-        <div className="flex flex-wrap items-end justify-between gap-3">
-          <div>
-            <p className="text-xs font-medium text-ink-muted sm:text-[13px]">{eyebrow}</p>
-            <h1 className="text-[28px] font-medium tracking-tight text-ink sm:text-4xl">
-              {greeting.hello}, <span className="text-ink-faint">{greeting.name}</span>
-            </h1>
-          </div>
-          <Link
-            href="/tasks?new=1"
-            className="btn-primary min-h-[48px] rounded-full px-5 transition active:scale-95"
-          >
-            <span aria-hidden className="text-lg leading-none">
-              +
-            </span>
-            {t("dash.newTask")}
-          </Link>
-        </div>
-      </Reveal>
+    <div className="mx-auto max-w-[1080px] pb-4 md:pt-4">
+      <HomeHeader greeting={greeting} today={today} locale={locale} action={{ href: "/tasks?new=1", label: t("dash.newTask") }} />
 
-      {/* What is waiting on me (each row opens exactly that list or item), then
-          the big chart; on desktop the chart comes first. */}
-      <div className="flex flex-col gap-4">
-        <Reveal delay={40} className="order-1 lg:order-2">
+      <div className="mt-8 grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_300px]">
+        <div className="flex min-w-0 flex-col gap-8">
           <ActionCards items={actions} />
-        </Reveal>
-
-        <Reveal delay={80} className="order-2 lg:order-1">
-          <Hero data={data} today={today} locale={locale} />
-        </Reveal>
-      </div>
-
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Reveal delay={120}>
-          <Attention
-            inverted
-            href="/tasks?filter=stuck"
-            label={t("head.stuckTasks")}
-            value={<CountUp value={data.stuck.count} />}
-            foot={
-              data.stuck.count
-                ? `${t("head.oldest")} ${data.stuck.oldestDays} ${t("head.days")}`
-                : t("head.noneStuck")
-            }
-          />
-        </Reveal>
-        <Reveal delay={180}>
-          <DataCard links={links} canEdit={canEditLinks} />
-        </Reveal>
-        <Reveal delay={240}>
-          <Attention
-            href="/tasks?filter=unassigned"
-            label={t("head.unassigned")}
-            value={<CountUp value={data.unassigned} />}
-            foot={t("head.nobodyClaimed")}
-          />
-        </Reveal>
-        <Reveal delay={300}>
-          <Attention
-            href="/agreements"
-            label={t("head.overduePayments")}
-            value={
-              data.overdue.money.length === 0 ? (
-                <CountUp value={0} decimals={2} mutedDecimals prefix="€" />
-              ) : (
-                <CountUp
-                  value={data.overdue.money[0].amount}
-                  decimals={2}
-                  mutedDecimals
-                  prefix={data.overdue.money[0].symbol}
-                  format={(n) =>
-                    n.toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
-                  }
-                />
-              )
-            }
-            foot={
-              <>
-                <b className={data.overdue.count ? "text-[rgb(var(--tone-stuck-ink))]" : ""}>
-                  {data.overdue.count}
-                </b>{" "}
-                {t("head.agreements")} · {data.lateVisits} {t("head.lateVisits")}
-              </>
-            }
-          />
-        </Reveal>
-      </div>
-
-      <div className="grid grid-cols-1 gap-3 sm:gap-4 lg:grid-cols-2 xl:grid-cols-[1.35fr_1fr_1.1fr]">
-        <Reveal delay={120} className="lg:col-span-2 xl:col-span-1">
-          <Heatmap data={data} locale={locale} />
-        </Reveal>
-        <Reveal delay={200}>
-          <Rings data={data} />
-        </Reveal>
-        <Reveal delay={280}>
           <Approvals data={data} />
-        </Reveal>
+          <Chart data={data} today={today} locale={locale} />
+          <Heatmap data={data} locale={locale} />
+        </div>
+
+        <aside className="flex min-w-0 flex-col gap-8">
+          <Overview
+            title={t("nav.tasks")}
+            rows={[
+              { label: t("head.openTasks"), value: data.open, note: `${data.doneWeek} ${t("dash.closedWeek")}`, href: "/tasks" },
+              { label: t(statusKey("todo")), value: data.byStatus.todo, href: "/tasks" },
+              { label: t(statusKey("in_progress")), value: data.byStatus.in_progress, href: "/tasks" },
+              { label: t(statusKey("pending_approval")), value: data.byStatus.pending_approval, href: "/tasks" },
+              {
+                label: t(statusKey("stuck")),
+                value: data.stuck.count,
+                note: data.stuck.count ? `${t("head.oldest")} ${data.stuck.oldestDays} ${t("head.days")}` : undefined,
+                alert: data.stuck.count > 0,
+                href: "/tasks?filter=stuck",
+              },
+              { label: t("head.unassigned"), value: data.unassigned, href: "/tasks?filter=unassigned" },
+            ]}
+          />
+          <Overview
+            title={t("nav.agreements")}
+            rows={[
+              {
+                label: t("head.overduePayments"),
+                value: money,
+                note: `${data.overdue.count} ${t("head.agreements")}`,
+                alert: data.overdue.count > 0,
+                href: "/agreements",
+              },
+              { label: cap(t("head.lateVisits")), value: data.lateVisits, alert: data.lateVisits > 0, href: "/agreements" },
+            ]}
+          />
+          <DataCard links={links} canEdit={canEditLinks} />
+        </aside>
       </div>
     </div>
   );
 }
 
-/* --------------------------------- Hero --------------------------------- */
+/* ------------------------- Tasks closed per day ------------------------- */
 
 function smoothPath(pts: [number, number][]) {
   let d = `M${pts[0][0]} ${pts[0][1]}`;
@@ -165,224 +187,77 @@ function smoothPath(pts: [number, number][]) {
   return d;
 }
 
-function Hero({ data, today, locale }: { data: HeadData; today: string; locale: string }) {
+function Chart({ data, today, locale }: { data: HeadData; today: string; locale: string }) {
   const t = useT();
-  const [ref, seen] = useInView<HTMLDivElement>();
   const series = data.closedPerDay;
   const peak = series.reduce((m, p, i) => (p.n > series[m].n ? i : m), 0);
   const [hover, setHover] = useState<number | null>(null);
   const sel = hover ?? peak;
 
   const W = 520;
-  const H = 180;
+  const H = 140;
   const max = Math.max(4, ...series.map((p) => p.n)) * 1.2;
   const pts: [number, number][] = series.map((p, i) => [
     (i * W) / (series.length - 1),
-    H - 24 - (p.n / max) * (H - 54),
+    H - 12 - (p.n / max) * (H - 36),
   ]);
   const line = smoothPath(pts);
-  const area = `${line} L${W} ${H} L0 ${H} Z`;
   const selPt = pts[sel];
-
   const day = (iso: string, o: Intl.DateTimeFormatOptions) =>
     new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", ...o });
 
-  const cells = [
-    { key: "todo", n: data.byStatus.todo, color: TODO },
-    { key: "in_progress", n: data.byStatus.in_progress, color: ACTIVE },
-    { key: "pending_approval", n: data.byStatus.pending_approval, color: ACTIVE },
-    { key: "stuck", n: data.byStatus.stuck, color: STUCK },
-  ] as const;
-
   return (
-    <section className={`${CARD} space-y-5 p-5 sm:p-7`}>
-      <div className="flex flex-wrap gap-6 lg:flex-nowrap lg:gap-8">
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 lg:max-w-[340px]">
-          <span className="self-start rounded-full bg-surface-soft px-4 py-2 text-sm font-semibold text-ink">
-            {t("head.openTasks")}
+    <section aria-labelledby="closed-per-day">
+      <h2 id="closed-per-day" className="flex items-baseline gap-2 text-sm font-semibold text-ink-muted">
+        {t("head.closedPerDay")}
+        <span className="font-normal text-ink-faint">
+          {data.doneWeek} {t("dash.closedWeek")}
+        </span>
+      </h2>
+      <div className="relative mt-3 h-[150px]">
+        <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="block h-[120px] w-full overflow-visible" role="img" aria-label={t("head.closedPerDay")}>
+          <path d={`M0 ${H}H${W}`} stroke="rgb(var(--surface-border))" vectorEffect="non-scaling-stroke" />
+          <path d={line} fill="none" stroke="rgb(var(--brand-600))" strokeWidth="2" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+        </svg>
+        <div className="absolute inset-x-0 top-0 flex h-[120px]">
+          {series.map((p, i) => (
+            <button
+              key={p.date}
+              type="button"
+              aria-label={`${day(p.date, { weekday: "short" })}: ${p.n}`}
+              onMouseEnter={() => setHover(i)}
+              onMouseLeave={() => setHover(null)}
+              onFocus={() => setHover(i)}
+              onBlur={() => setHover(null)}
+              onClick={() => setHover(i)}
+              className="flex-1 cursor-pointer focus:outline-none"
+            />
+          ))}
+        </div>
+        <div
+          className="pointer-events-none absolute"
+          style={{ left: `${(selPt[0] / W) * 100}%`, top: `${(selPt[1] / H) * 120}px`, transition: "left 250ms ease, top 250ms ease" }}
+        >
+          <span className="absolute block h-2.5 w-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-brand-600 bg-surface" />
+          <span
+            className={`absolute -translate-y-[calc(100%+10px)] whitespace-nowrap ${
+              sel === 0 ? "-translate-x-2" : sel === series.length - 1 ? "-translate-x-[calc(100%-8px)]" : "-translate-x-1/2"
+            }`}
+          >
+          <span className="block rounded-md border border-surface-border bg-surface px-2 py-1 text-xs text-ink shadow-sm">
+            {day(series[sel].date, { weekday: "short" })}: <b className="font-semibold">{series[sel].n}</b> {t("head.closed")}
           </span>
-          <div className="flex flex-wrap items-end gap-3">
-            <CountUp
-              value={data.open}
-              className="text-[72px] font-semibold leading-[0.9] tracking-[-0.05em] text-ink sm:text-[96px]"
-            />
-            <span
-              className="mb-2 flex items-center gap-1.5 whitespace-nowrap rounded-full border border-surface-border px-3 py-1.5 text-[13px] font-semibold"
-              style={{ color: "rgb(var(--tone-done-ink))" }}
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-                <path d="M3 17l6-6 4 4 8-8M15 7h6v6" />
-              </svg>
-              {data.doneWeek} {t("dash.closedWeek")}
-            </span>
-          </div>
+          </span>
         </div>
-
-        <div ref={ref} className="relative h-[210px] min-w-0 flex-[2] basis-full lg:basis-0">
-          <svg
-            viewBox={`0 0 ${W} ${H}`}
-            preserveAspectRatio="none"
-            className="block h-[170px] w-full overflow-visible"
-            role="img"
-            aria-label={t("head.closedPerDay")}
-          >
-            <defs>
-              <linearGradient id="head-area" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0" stopColor={DONE} stopOpacity=".4" />
-                <stop offset="1" stopColor={DONE} stopOpacity="0" />
-              </linearGradient>
-            </defs>
-            <g stroke="rgb(var(--surface-border))" strokeDasharray="4 5">
-              {[30, 80, 130].map((y) => (
-                <path key={y} d={`M0 ${y}H${W}`} vectorEffect="non-scaling-stroke" />
-              ))}
-            </g>
-            <path
-              d={area}
-              fill="url(#head-area)"
-              style={{ opacity: seen ? 1 : 0, transition: "opacity 1000ms ease 500ms" }}
-            />
-            <path
-              d={line}
-              fill="none"
-              stroke={DONE}
-              strokeWidth="3"
-              strokeLinecap="round"
-              vectorEffect="non-scaling-stroke"
-              pathLength={1}
-              style={{
-                strokeDasharray: 1,
-                strokeDashoffset: seen ? 0 : 1,
-                transition: "stroke-dashoffset 1500ms cubic-bezier(.4,0,.2,1)",
-              }}
-            />
-          </svg>
-
-          {/* Hover columns: one per day */}
-          <div className="absolute inset-x-0 top-0 flex h-[170px]">
-            {series.map((p, i) => (
-              <button
-                key={p.date}
-                type="button"
-                aria-label={`${day(p.date, { weekday: "short" })}: ${p.n}`}
-                onMouseEnter={() => setHover(i)}
-                onMouseLeave={() => setHover(null)}
-                onFocus={() => setHover(i)}
-                onBlur={() => setHover(null)}
-                onClick={() => setHover(i)}
-                className="flex-1 cursor-pointer focus:outline-none"
-              />
-            ))}
-          </div>
-
-          <div
-            className="pointer-events-none absolute"
-            style={{
-              left: `${(selPt[0] / W) * 100}%`,
-              top: `${(selPt[1] / H) * 170}px`,
-              opacity: seen ? 1 : 0,
-              transition: "left 350ms cubic-bezier(.3,.8,.3,1), top 350ms cubic-bezier(.3,.8,.3,1), opacity 400ms ease 1300ms",
-            }}
-          >
-            <span
-              className="absolute block h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] bg-surface"
-              style={{ borderColor: DONE }}
-            />
-            <span className="absolute -translate-x-1/2 -translate-y-[calc(100%+12px)] whitespace-nowrap rounded-xl bg-ink px-3 py-2 text-xs leading-snug text-surface">
-              <span className="block opacity-70">
-                {day(series[sel].date, { weekday: "short", day: "numeric", month: "short" })}
-              </span>
-              <b className="text-[15px]">
-                {series[sel].n} {t("head.closed")}
-              </b>
+        <div className="flex justify-between pt-2 text-xs text-ink-muted">
+          {series.map((p) => (
+            <span key={p.date} className={p.date === today ? "font-semibold text-ink" : ""}>
+              {p.date === today ? t("head.today") : day(p.date, { weekday: "short" })}
             </span>
-          </div>
-
-          <div className="flex justify-between pt-2 text-xs text-ink-muted">
-            {series.map((p) => (
-              <span key={p.date} className={p.date === today ? "font-semibold text-ink" : ""}>
-                {p.date === today ? t("head.today") : day(p.date, { weekday: "short" })}
-              </span>
-            ))}
-          </div>
+          ))}
         </div>
-      </div>
-
-      <div className="grid grid-cols-2 overflow-hidden rounded-[22px] border border-surface-border sm:grid-cols-4">
-        {cells.map((c, i) => (
-          <div
-            key={c.key}
-            className={`flex flex-col gap-2 px-5 py-4 ${i % 2 === 1 ? "border-l border-surface-border" : ""} ${
-              i > 1 ? "border-t border-surface-border sm:border-t-0" : ""
-            } ${i > 0 ? "sm:border-l" : ""}`}
-          >
-            <span className="flex items-center gap-2 text-sm text-ink-muted">
-              <span className="h-2 w-2 rounded-full" style={{ background: c.color }} />
-              {t(statusKey(c.key))}
-            </span>
-            <CountUp value={c.n} className="text-[26px] font-semibold text-ink" />
-          </div>
-        ))}
       </div>
     </section>
-  );
-}
-
-/* ----------------------------- Attention card ---------------------------- */
-
-export function Attention({
-  href,
-  label,
-  value,
-  foot,
-  footTone,
-  inverted = false,
-}: {
-  href: string;
-  label: string;
-  value: React.ReactNode;
-  foot: React.ReactNode;
-  footTone?: "warn";
-  inverted?: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`group flex h-full flex-col justify-between gap-6 rounded-[28px] p-4 transition duration-300 hover:-translate-y-1 hover:shadow-pop active:scale-[0.98] sm:p-[22px] ${
-        inverted ? "inv bg-ink text-surface" : "dark-card border border-surface-border bg-surface shadow-card"
-      }`}
-    >
-      <span
-        className={`flex items-center justify-between gap-2 text-sm sm:text-[15px] ${
-          inverted ? "opacity-85" : "text-ink-muted"
-        }`}
-      >
-        <span className="min-w-0 truncate">{label}</span>
-        <span
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition duration-300 group-hover:rotate-45 ${
-            inverted ? "bg-surface/20" : "bg-surface-soft text-ink"
-          }`}
-        >
-          <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-            <path d="M7 17 17 7M8 7h9v9" />
-          </svg>
-        </span>
-      </span>
-      <span
-        className={`text-[32px] font-semibold leading-none tracking-tight sm:text-4xl ${
-          inverted ? "[&_.text-ink-faint]:opacity-60 [&_.text-ink-faint]:text-surface" : "text-ink"
-        }`}
-      >
-        {value}
-      </span>
-      <span
-        className={`text-[13px] ${inverted ? "opacity-80" : "text-ink-muted"} ${
-          footTone === "warn" ? "[&]:text-[rgb(var(--tone-warn-ink))]" : ""
-        }`}
-      >
-        {foot}
-      </span>
-    </Link>
   );
 }
 
@@ -406,15 +281,15 @@ function Heatmap({ data, locale }: { data: HeadData; locale: string }) {
     new Date(`${iso}T00:00:00Z`).toLocaleDateString(locale, { timeZone: "UTC", weekday: "short" });
 
   return (
-    <section className={`${CARD} flex h-full flex-col gap-4 p-5 sm:p-[22px]`}>
-      <h2 className="text-[17px] font-semibold text-ink">{t("head.teamLoad")}</h2>
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-semibold text-ink-muted">{t("head.teamLoad")}</h2>
       {people.length === 0 ? (
-        <p className="py-6 text-center text-sm text-ink-faint">{t("head.noPeople")}</p>
+        <p className="py-2 text-sm text-ink-faint">{t("head.noPeople")}</p>
       ) : (
         <div ref={ref} className="overflow-x-auto">
           <div
             className="grid min-w-[300px] items-center gap-1.5 text-xs text-ink-muted"
-            style={{ gridTemplateColumns: "56px repeat(7, minmax(0, 1fr))" }}
+            style={{ gridTemplateColumns: "72px repeat(7, minmax(0, 1fr))" }}
           >
             <span />
             {days.map((d) => (
@@ -433,7 +308,7 @@ function Heatmap({ data, locale }: { data: HeadData; locale: string }) {
         {[0, 0.25, 0.6, 1].map((a) => (
           <span
             key={a}
-            className="h-3.5 w-3.5 rounded-[5px]"
+            className="h-3 w-3 rounded-[3px]"
             style={{ background: a ? `rgb(var(--tone-warn) / ${a})` : "rgb(var(--surface-soft))" }}
           />
         ))}
@@ -463,7 +338,7 @@ function Row({
         <span
           key={c}
           title={String(n)}
-          className="flex h-[34px] items-center justify-center rounded-[10px] text-[11px] font-semibold text-ink/70"
+          className="flex h-[30px] items-center justify-center rounded-md text-[11px] font-semibold text-ink/70"
           style={{
             background: n ? `rgb(var(--tone-warn) / ${alpha(n)})` : "rgb(var(--surface-soft))",
             opacity: seen ? 1 : 0,
@@ -478,109 +353,40 @@ function Row({
   );
 }
 
-/* --------------------------------- Rings --------------------------------- */
-
-function Rings({ data }: { data: HeadData }) {
-  const t = useT();
-  const [ref, seen] = useInView<HTMLDivElement>();
-  const b = data.byStatus;
-  const active = b.in_progress + b.pending_approval;
-  const total = b.done + active + b.todo + b.stuck;
-  const rings = [
-    { key: "done", label: t(statusKey("done")), n: b.done, r: 52, color: DONE },
-    { key: "active", label: t("head.active"), n: active, r: 40, color: ACTIVE },
-    { key: "todo", label: t(statusKey("todo")), n: b.todo, r: 28, color: TODO },
-    { key: "stuck", label: t(statusKey("stuck")), n: b.stuck, r: 16, color: STUCK },
-  ];
-
-  return (
-    <section className={`${CARD} flex h-full flex-col gap-4 p-5 sm:p-[22px]`}>
-      <div className="flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">{t("head.taskStatus")}</h2>
-        <Link href="/tasks" className="inline-flex min-h-[44px] items-center text-[13px] font-semibold text-ink-muted hover:text-ink">
-          {t("head.detail")} ›
-        </Link>
-      </div>
-      <div ref={ref} className="flex flex-wrap items-center gap-4">
-        <div className="flex flex-col gap-0.5">
-          <span className="text-[13px] text-ink-muted">{t("head.allTasks")}</span>
-          <CountUp value={total} className="text-[44px] font-semibold tracking-tight text-ink" />
-        </div>
-        <svg viewBox="0 0 120 120" className="ml-auto h-[140px] w-[140px]" role="img" aria-label={t("head.taskStatus")}>
-          <g fill="none" strokeWidth="9" strokeLinecap="round" transform="rotate(-90 60 60)">
-            {rings.map((g, i) => {
-              const c = 2 * Math.PI * g.r;
-              const frac = total ? g.n / total : 0;
-              return (
-                <g key={g.key}>
-                  <circle cx="60" cy="60" r={g.r} stroke="rgb(var(--surface-soft))" />
-                  <circle
-                    cx="60"
-                    cy="60"
-                    r={g.r}
-                    stroke={g.color}
-                    strokeDasharray={`${seen ? Math.max(frac * c, g.n ? 1 : 0) : 0} ${c}`}
-                    style={{ transition: `stroke-dasharray 1200ms cubic-bezier(.4,0,.2,1) ${i * 150}ms` }}
-                  />
-                </g>
-              );
-            })}
-          </g>
-        </svg>
-      </div>
-      <ul className="mt-auto grid grid-cols-2 gap-x-4 gap-y-2.5 text-sm">
-        {rings.map((g) => (
-          <li key={g.key} className="flex items-center gap-2 text-ink">
-            <span className="h-2.5 w-2.5 rounded-full" style={{ background: g.color }} />
-            {g.label}
-            <b className="ml-auto tabular-nums">{g.n}</b>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /* ------------------------------- Approvals ------------------------------- */
 
-function Approvals({ data }: { data: HeadData }) {
+export function Approvals({
+  data,
+}: {
+  data: { approvalsTotal: number; approvals: { id: string; title: string; people: string; parts: number }[] };
+}) {
   const t = useT();
   return (
-    <section className={`${CARD} flex h-full flex-col gap-1 p-5 sm:p-[22px]`}>
-      <div className="mb-2 flex items-center justify-between">
-        <h2 className="text-[17px] font-semibold text-ink">{t("head.waitingApproval")}</h2>
-        {data.approvalsTotal > 0 && (
-          <span className="rounded-full bg-[rgb(var(--tone-warn)/0.16)] px-3 py-1 text-xs font-bold text-[rgb(var(--tone-warn-ink))]">
-            {data.approvalsTotal}
-          </span>
-        )}
-      </div>
+    <section aria-labelledby="approvals">
+      <h2 id="approvals" className="flex items-baseline gap-2 text-sm font-semibold text-ink-muted">
+        {t("head.waitingApproval")}
+        {data.approvalsTotal > 0 && <span className="font-normal text-ink-faint">{data.approvalsTotal}</span>}
+      </h2>
       {data.approvals.length === 0 ? (
-        <p className="py-8 text-center text-sm text-ink-faint">{t("head.allClear")}</p>
+        <p className="py-3 text-sm text-ink-faint">{t("head.allClear")}</p>
       ) : (
-        data.approvals.map((a) => (
-          <div
-            key={a.id}
-            className="flex items-center gap-3 border-t border-surface-border py-3 first:border-t-0"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-semibold text-ink">{a.title}</span>
-              <span className="block truncate text-xs text-ink-muted">{a.people}</span>
-            </span>
-            {a.parts > 0 && (
-              <span className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-soft px-3 py-1 text-xs text-ink">
-                <span className="h-1.5 w-1.5 rounded-full bg-[#BED631]" />
-                {a.parts} {a.parts === 1 ? t("head.part") : t("head.parts")}
-              </span>
-            )}
-            <Link
-              href={`/tasks?task=${a.id}`}
-              className="flex min-h-[44px] shrink-0 items-center rounded-full bg-ink px-4 text-[13px] font-semibold text-surface transition active:scale-95"
-            >
-              {t("head.review")}
-            </Link>
-          </div>
-        ))
+        <div className="mt-1 divide-y divide-surface-border border-y border-surface-border">
+          {data.approvals.map((a) => (
+            <div key={a.id} className="flex items-center gap-3 py-2">
+              <Link href={`/tasks?task=${a.id}`} className="min-w-0 flex-1">
+                <span className="block truncate text-[15px] font-medium text-ink">{a.title}</span>
+                <span className="block truncate text-[13px] text-ink-muted">
+                  {[a.people, a.parts > 0 ? `${a.parts} ${a.parts === 1 ? t("head.part") : t("head.parts")}` : ""]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              </Link>
+              <Link href={`/tasks?task=${a.id}`} className="btn-ghost h-9 shrink-0 px-3 py-0 text-[13px]">
+                {t("head.review")}
+              </Link>
+            </div>
+          ))}
+        </div>
       )}
     </section>
   );
