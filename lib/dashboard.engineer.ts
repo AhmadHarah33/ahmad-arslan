@@ -15,6 +15,9 @@ export interface EngineerTask {
   // Whether a service report has been issued for it (Done can then close it
   // straight away; otherwise Done leads into the report first).
   reported?: boolean;
+  // Filled in by the page: the customer's name and the other engineers on it.
+  customer?: string;
+  mates?: string[];
 }
 
 export interface EngineerData {

@@ -244,6 +244,18 @@ export default async function DashboardPage() {
       ? await supabase.from("customers").select("id, name").in("id", custIds)
       : { data: [] as { id: string; name: string }[] };
     const custName = new Map((custRows ?? []).map((c) => [c.id as string, c.name as string]));
+    const taskById = new Map(allTasks.map((task) => [task.id, task]));
+    engData.tasks = engData.tasks.map((x) => {
+      const full = taskById.get(x.id);
+      return {
+        ...x,
+        customer: full?.customer_id ? custName.get(full.customer_id) ?? "" : "",
+        mates: (full?.assignees ?? [])
+          .filter((a) => a.id !== profile.id)
+          .map((a) => a.first_name || a.full_name || "")
+          .filter(Boolean),
+      };
+    });
     const actions = engineerActions({
       t,
       profileId: profile.id,

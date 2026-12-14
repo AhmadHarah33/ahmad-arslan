@@ -17,6 +17,15 @@ import type { CustomerWarranty } from "@/lib/warranty";
 
 const PAGE_SIZE = 25;
 
+// A soft colour per customer for the initials tile, the same every time.
+const TILE_TONES = ["--tone-progress", "--tone-done", "--tone-purple", "--tone-orange", "--tone-yellow"];
+function tileTint(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  const v = TILE_TONES[h % TILE_TONES.length];
+  return { background: `rgb(var(${v}) / 0.16)`, color: `rgb(var(${v}-ink))` };
+}
+
 function initials(name: string) {
   const p = name.trim().split(/\s+/).filter(Boolean);
   if (p.length === 0) return "?";
@@ -189,6 +198,30 @@ export default function CustomersView({
       tone: expiringIds.has(c.id) ? "--tone-warn" : "--tone-done",
     };
   }
+  // "In warranty, until 03.2027" under the name, with a small dot: green, amber
+  // when it ends within 30 days, grey when out. Replaces the In / Out pill.
+  function WarrantyLine({ c }: { c: Customer }) {
+    const w = warranties[c.id];
+    const end = w?.end ? formatDate(w.end) : "";
+    const inW = isIn(c);
+    const soon = inW && expiringIds.has(c.id);
+    const text = soon
+      ? end ? t("customers.warrantyEndsOn").replace("{date}", end) : t("customers.inWarranty")
+      : inW
+        ? end ? t("customers.inWarrantyUntil").replace("{date}", end) : t("customers.inWarranty")
+        : end ? t("customers.outWarrantyEnded").replace("{date}", end) : t("customers.outWarranty");
+    const tone = soon ? "--tone-orange" : inW ? "--tone-done" : "--tone-neutral";
+    return (
+      <span
+        className="mt-1 flex items-center gap-1.5 text-xs font-medium"
+        style={{ color: inW ? `rgb(var(${tone}-ink))` : "rgb(var(--ink-muted))" }}
+      >
+        <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: `rgb(var(${tone}))` }} />
+        {text}
+      </span>
+    );
+  }
+
   const inWarrantyCount = useMemo(
     () => initialCustomers.filter(isIn).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -501,7 +534,7 @@ export default function CustomersView({
               return (
                 <Fragment key={c.id}>
                 {(i === 0 || brandHeading(shown[i - 1]) !== brandHeading(c)) && (
-                  <div className="flex items-baseline justify-between pb-1 pt-5 first:pt-1">
+                  <div className="flex items-baseline justify-between pb-1.5 pt-6 first:pt-2">
                     <span className="text-sm font-semibold text-ink-muted">{brandHeading(c)}</span>
                     <span className="text-[13px] text-ink-faint">
                       {sorted.filter((x) => brandHeading(x) === brandHeading(c)).length}
@@ -510,25 +543,38 @@ export default function CustomersView({
                 )}
                 <article
                   onClick={() => setModal({ open: true, customer: c })}
-                  className="-mx-2 flex min-h-[56px] cursor-pointer items-center gap-3 rounded-md px-2 py-2 transition active:bg-surface-soft"
+                  className="-mx-2 flex cursor-pointer items-center gap-3 rounded-md border-t border-surface-border px-2 py-3 transition active:bg-surface-soft"
                 >
-                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
+                  <span
+                    className="flex h-10 w-10 shrink-0 self-start items-center justify-center rounded-md text-[13px] font-semibold"
+                    style={tileTint(c.name)}
+                  >
                     {initials(c.name)}
                   </span>
                   <div className="flex min-w-0 flex-1 flex-col">
-                    <span className="truncate text-[15px] font-medium text-ink">{c.name}</span>
-                    <span className="truncate text-[13px] text-ink-muted">{sub}</span>
+                    <span className="text-[15px] font-medium leading-snug text-ink">{c.name}</span>
+                    <span className="mt-0.5 text-[13px] text-ink-muted">{sub}</span>
+                    {!c.is_approved ? (
+                      <span className="mt-1">
+                        <PendingBadge action={c.pending_action} />
+                      </span>
+                    ) : (
+                      <WarrantyLine c={c} />
+                    )}
                   </div>
-                  {!c.is_approved ? <PendingBadge action={c.pending_action} /> : <WarrantyPill label={w.label} tone={w.tone} />}
-                  {tel && (
+                  {/* The call button always takes the same spot (empty when
+                      there is no number) so nothing shifts sideways. */}
+                  {tel ? (
                     <a
                       href={tel}
                       onClick={(e) => e.stopPropagation()}
                       aria-label={`${t("customers.call")} ${c.contact_person || c.name}`}
-                      className="-mr-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-ink-muted transition active:bg-surface-soft"
+                      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-surface-border text-ink-muted transition active:bg-surface-soft"
                     >
-                      <PhoneIcon className="h-[18px] w-[18px]" />
+                      <PhoneIcon className="h-[17px] w-[17px]" />
                     </a>
+                  ) : (
+                    <span className="w-10 shrink-0" aria-hidden="true" />
                   )}
                 </article>
                 </Fragment>

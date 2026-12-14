@@ -79,6 +79,7 @@ export default function AgreementsDashboard({
   const [selected, setSelected] = useState(today);
   const [attnTab, setAttnTab] = useState<"urgent" | "pay">("urgent");
   const [reminding, setReminding] = useState<string | null>(null);
+  const [details, setDetails] = useState(false);
 
   const stats = useMemo(
     () => dashStats(agreements, visits, warranties, today),
@@ -198,40 +199,71 @@ export default function AgreementsDashboard({
         </Link>
       </div>
 
-      {/* The four numbers, as plain property rows */}
-      <dl className="mt-4 divide-y divide-surface-border border-b border-surface-border md:max-w-[640px]">
+      {/* The four numbers as small tiles: label (may wrap), number, one short
+          note. "Show details" opens the full lists the tiles leave out. */}
+      <div className="mt-4 grid grid-cols-2 gap-2 md:max-w-[760px] md:grid-cols-4">
         {[
-          { label: t("ag.stat.active"), value: String(stats.active), note: planSplit, red: false },
+          { label: t("ag.stat.active"), value: String(stats.active), note: planSplit, tone: "" },
           {
             label: `${t("ag.stat.visitsIn")} ${fmt({ month: "long" }, `${stats.month}-01`)}`,
             value: String(stats.visits.done + stats.visits.late + stats.visits.planned),
             note: stats.visits.late > 0 ? `${stats.visits.late} ${t("ag.overdue")}` : `${stats.visits.done} ${t("ag.done")}`,
-            red: stats.visits.late > 0,
+            tone: stats.visits.late > 0 ? "stuck" : "",
           },
-          { label: t("ag.stat.warranty"), value: String(stats.warrantyEnding.count), note: warrantyText === "—" ? "" : warrantyText, red: false },
+          { label: t("ag.stat.warranty"), value: String(stats.warrantyEnding.count), note: "", tone: "" },
           {
             label: t("ag.stat.payments"),
             value: paymentTotal,
             note: stats.payments.overdue > 0 ? `${stats.payments.overdue} ${t("ag.overdue")}` : "",
-            red: stats.payments.overdue > 0,
+            tone: stats.payments.overdue > 0 ? "stuck" : "",
           },
         ].map((r) => (
-          <div key={r.label} className="flex items-baseline justify-between gap-3 py-2 text-sm">
-            <dt className="shrink-0 text-ink-muted">{r.label}</dt>
-            <dd className="min-w-0 truncate text-right">
-              <span className="font-semibold tabular-nums text-ink">{r.value}</span>
-              {r.note && (
-                <span
-                  className="ml-2 text-[13px]"
-                  style={{ color: r.red ? "rgb(var(--tone-stuck-ink))" : "rgb(var(--ink-muted))" }}
-                >
-                  {r.note}
-                </span>
-              )}
-            </dd>
+          <div key={r.label} className="flex flex-col rounded-lg bg-surface-soft px-3.5 py-3">
+            <span className="text-[13px] leading-snug text-ink-muted">{r.label}</span>
+            <span className="mt-1 break-words text-2xl font-bold tabular-nums tracking-[-0.01em] text-ink">{r.value}</span>
+            {r.note && (
+              <span
+                className="text-xs font-medium"
+                style={{ color: r.tone ? `rgb(var(--tone-${r.tone}-ink))` : "rgb(var(--ink-muted))" }}
+              >
+                {r.note}
+              </span>
+            )}
           </div>
         ))}
-      </dl>
+      </div>
+      <button
+        type="button"
+        onClick={() => setDetails((v) => !v)}
+        aria-expanded={details}
+        className="mt-1.5 flex h-9 items-center gap-1.5 px-0.5 text-sm font-medium text-brand-600"
+      >
+        {details ? t("ag.hideDetails") : t("ag.showDetails")}
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className={`h-4 w-4 transition-transform ${details ? "rotate-180" : ""}`} aria-hidden="true">
+          <path d="m6 9 6 6 6-6" />
+        </svg>
+      </button>
+      {details && (
+        <dl className="divide-y divide-surface-border border-y border-surface-border md:max-w-[760px]">
+          {[
+            [t("ag.stat.active"), planSplit.replaceAll(" · ", ", ") || "—"],
+            [
+              `${t("ag.stat.visitsIn")} ${fmt({ month: "long" }, `${stats.month}-01`)}`,
+              `${stats.visits.done} ${t("ag.done")}, ${stats.visits.late} ${t("ag.overdue")}, ${stats.visits.planned} ${t("ag.planned")}`,
+            ],
+            [t("ag.stat.warranty"), warrantyNames.join(", ") || "—"],
+            [
+              t("ag.stat.payments"),
+              `${paymentTotal}${stats.payments.overdue > 0 ? `, ${stats.payments.overdue} ${t("ag.overdue")}` : ""}`,
+            ],
+          ].map(([label, text]) => (
+            <div key={label} className="py-2.5 text-sm">
+              <dt className="text-[13px] text-ink-muted">{label}</dt>
+              <dd className="mt-0.5 leading-relaxed text-ink">{text}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
 
       {/* Calendar */}
       <section className="mt-8" aria-label={t("ag.title")}>
@@ -480,34 +512,36 @@ export default function AgreementsDashboard({
                       </span>
                     </li>
                   )}
-                  <li className="flex items-center gap-1">
+                  <li className="flex items-start gap-1">
                     <Link
                       href={`/agreements/${a.id}/edit`}
-                      className="flex min-w-0 flex-1 items-center gap-3 py-2.5 hover:opacity-80"
+                      className="flex min-w-0 flex-1 items-start gap-3 py-3 hover:opacity-80"
                     >
-                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-surface-soft text-xs font-semibold text-ink-muted">
+                      <span
+                        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-xs font-semibold"
+                        style={tint(`--tone-${TILE_TONES[hashName(a.customer_name) % TILE_TONES.length]}`)}
+                      >
                         {initials(a.customer_name)}
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate text-[15px] font-medium text-ink">
+                        <span className="block text-[15px] font-medium leading-snug text-ink">
                           {a.customer_name}
                         </span>
-                        <span className="block truncate text-xs text-ink-muted">
-                          <span className="font-medium">{planName(a.plan)}</span>
+                        <span className="mt-0.5 block text-[13px] text-ink-muted">
+                          {planName(a.plan)}
                           {a.includes_warranty && a.plan !== "warranty" ? ` ${t("ag.plusWarranty")}` : ""}
-                          {a.machine_labels[0] ? ` · ${a.machine_labels[0]}` : ""}
-                        </span>
-                      </span>
-                      <span className="text-right">
-                        <span className={PILL} style={tint(STATUS_TONE[st])}>
-                          {t(`ag.status.${st}` as const)}
-                        </span>
-                        <span className="mt-0.5 block text-xs tabular-nums text-ink-muted">
+                          {", "}
                           {a.next_visit ? formatDate(a.next_visit) : formatDate(a.end_date)}
+                          {a.machine_labels[0] ? `, ${a.machine_labels[0]}` : ""}
+                        </span>
+                        <span className={`mt-1.5 inline-block ${PILL}`} style={tint(STATUS_TONE[st])}>
+                          {t(`ag.status.${st}` as const)}
                         </span>
                       </span>
                     </Link>
-                    <RowActions id={a.id} />
+                    <span className="pt-1.5">
+                      <RowActions id={a.id} menu name={a.customer_name} />
+                    </span>
                   </li>
                   </Fragment>
                 );
@@ -518,6 +552,14 @@ export default function AgreementsDashboard({
       </div>
     </div>
   );
+}
+
+// A soft colour per customer for the initials tile, the same every time.
+const TILE_TONES = ["progress", "done", "purple", "orange", "yellow"];
+function hashName(name: string) {
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return h;
 }
 
 function initials(name: string) {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useT } from "@/lib/i18n/provider";
@@ -10,7 +10,7 @@ import { useAgreementPdf } from "@/components/agreements/download-pdf";
 
 // Edit / delete for one agreement row. Edit opens the full agreement form;
 // delete is permanent (visits, payment info and the contract file go with it).
-export default function RowActions({ id }: { id: string }) {
+export default function RowActions({ id, menu, name }: { id: string; menu?: boolean; name?: string }) {
   const t = useT();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -31,6 +31,72 @@ export default function RowActions({ id }: { id: string }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const close = (e: MouseEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", esc);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", esc);
+    };
+  }, [open]);
+
+  // One ⋯ button with the four actions in a small menu: four icons per row
+  // left no room for the customer's name on a phone.
+  if (menu) {
+    const item = "flex h-10 w-full items-center rounded-md px-2.5 text-left text-sm text-ink transition hover:bg-surface-soft disabled:opacity-50";
+    return (
+      <span ref={box} className="relative shrink-0">
+        <button
+          type="button"
+          onClick={() => setOpen((v) => !v)}
+          aria-haspopup="menu"
+          aria-expanded={open}
+          aria-label={t("ag.rowActions").replace("{name}", name ?? "")}
+          className="icon-btn h-10 w-10"
+        >
+          <svg viewBox="0 0 24 24" className="h-5 w-5" fill="currentColor" aria-hidden="true">
+            <circle cx="5" cy="12" r="1.7" />
+            <circle cx="12" cy="12" r="1.7" />
+            <circle cx="19" cy="12" r="1.7" />
+          </svg>
+        </button>
+        {open && (
+          <span
+            role="menu"
+            className="absolute right-0 top-full z-30 mt-1 block w-52 rounded-lg border border-surface-border bg-surface p-1 shadow-lg"
+          >
+            <a role="menuitem" href={`/print/agreement/${id}`} target="_blank" rel="noreferrer" className={item} onClick={() => setOpen(false)}>
+              {t("task.previewReport")}
+            </a>
+            <button role="menuitem" type="button" className={item} disabled={pdf.busy} onClick={() => { setOpen(false); pdf.download(); }}>
+              {t("ag.downloadPdf")}
+            </button>
+            <Link role="menuitem" href={`/agreements/${id}/edit`} className={item} onClick={() => setOpen(false)}>
+              {t("ag.edit")}
+            </Link>
+            <button
+              role="menuitem"
+              type="button"
+              className={item}
+              style={{ color: "rgb(var(--tone-stuck-ink))" }}
+              disabled={busy}
+              onClick={() => { setOpen(false); void remove(); }}
+            >
+              {t("ag.delete")}
+            </button>
+          </span>
+        )}
+      </span>
+    );
   }
 
   return (

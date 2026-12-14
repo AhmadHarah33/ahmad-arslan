@@ -16,7 +16,7 @@ import {
   IconSignature,
   IconUserQuestion,
 } from "@tabler/icons-react";
-import { useT } from "@/lib/i18n/provider";
+import { useLanguage, useT } from "@/lib/i18n/provider";
 import type { ActionIcon, ActionItem, ActionTone } from "@/lib/home-actions";
 import type { StringKey } from "@/lib/i18n/dictionary";
 
@@ -105,6 +105,43 @@ export default function ActionCards({ items }: { items: ActionItem[] }) {
                 >
                   {t(Kind.verb)}
                 </span>
+              </Link>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
+  );
+}
+
+// The engineer's "Waiting on you": one short line per thing, "2 report drafts
+// to finish", with the verb as a plain button. Only the count carries colour.
+export function WaitingRows({ items, title }: { items: ActionItem[]; title: string }) {
+  const t = useT();
+  const { lang } = useLanguage();
+  if (items.length === 0) return null;
+  const lower = (s: string) => s.charAt(0).toLocaleLowerCase(lang === "tr" ? "tr-TR" : "en-GB") + s.slice(1);
+  return (
+    <section aria-labelledby="waiting-on-you">
+      <h2 id="waiting-on-you" className="text-sm font-semibold text-ink-muted">
+        {title}
+      </h2>
+      <ul className="mt-1">
+        {items.map((a) => {
+          const tone = TONE[a.tone];
+          const Kind = KIND[a.icon];
+          return (
+            <li key={a.key} className="border-b border-surface-border">
+              <Link href={a.href} className="flex min-h-[52px] items-center gap-3 py-2">
+                {a.n !== undefined && (
+                  <span className="w-6 shrink-0 text-lg font-bold tabular-nums" style={{ color: tone.fg }}>
+                    {a.n}
+                  </span>
+                )}
+                <span className="min-w-0 flex-1 text-[15px] leading-snug text-ink">
+                  {a.n !== undefined ? lower(a.title) : a.title}
+                </span>
+                <span className="btn-ghost h-[34px] shrink-0 px-3 py-0 text-[13px]">{t(Kind.verb)}</span>
               </Link>
             </li>
           );
