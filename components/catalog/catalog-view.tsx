@@ -4,8 +4,6 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import type { City, Company, MachineModel, Profile } from "@/lib/types";
 import { isManager } from "@/lib/permissions";
-import PageTools from "@/components/page-tools";
-import StatCard from "@/components/stat-card";
 import { useT } from "@/lib/i18n/provider";
 import { toastErr } from "@/lib/toast";
 import {
@@ -48,30 +46,18 @@ export default function CatalogView({
     router.refresh();
   }
 
-  const panel = "rounded-[22px] bg-surface p-4 md:p-[18px]";
+  const heading = "text-sm font-semibold text-ink-muted";
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col">
       {/* Header */}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="flex min-w-0 flex-1 flex-col">
-          <h1 className="text-[28px] font-bold leading-tight tracking-tight text-ink">
-            {t("catalog.title")}
-          </h1>
-          <span className="text-[13px] text-ink-muted">{t("catalog.subtitle")}</span>
-        </div>
-        <PageTools />
-      </div>
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">
+        {t("catalog.title")}
+      </h1>
+      <p className="mt-1 text-[15px] text-ink-muted">{t("catalog.subtitle")}</p>
 
-      {/* Stat cards */}
-      <section className="grid grid-cols-3 gap-3">
-        <StatCard value={companies.length} label={t("catalog.statBrands")} />
-        <StatCard value={models.length} label={t("catalog.statModels")} />
-        <StatCard value={cities.length} label={t("catalog.cities")} />
-      </section>
-
-      {/* Phone tabs */}
-      <div role="tablist" className="seg self-start lg:hidden">
+      {/* Phone tabs; on desktop both lists show side by side */}
+      <div role="tablist" className="mt-5 flex gap-4 border-b border-surface-border lg:hidden">
         {(
           [
             ["brands", t("catalog.statBrands"), companies.length],
@@ -83,67 +69,55 @@ export default function CatalogView({
             role="tab"
             aria-selected={tab === id}
             onClick={() => setTab(id)}
-            className={`seg-btn ${tab === id ? "seg-btn-on" : ""}`}
+            className={`-mb-px flex h-10 items-center gap-1.5 border-b-2 px-1 text-sm transition ${
+              tab === id ? "border-ink font-semibold text-ink" : "border-transparent text-ink-muted hover:text-ink"
+            }`}
           >
             {label}
-            <span className="text-xs font-normal text-ink-faint">{n}</span>
+            <span className="font-normal text-ink-faint">{n}</span>
           </button>
         ))}
       </div>
 
-      <div className="grid items-start gap-4 lg:grid-cols-[3fr_2fr]">
+      <div className="mt-2 grid items-start gap-x-14 gap-y-8 lg:mt-8 lg:grid-cols-[3fr_2fr]">
         {/* Brands, each expanding to its own models. */}
         <section
           aria-label={t("catalog.brands")}
-          className={`${panel} flex-col gap-2.5 ${tab === "brands" ? "flex" : "hidden"} lg:flex`}
+          className={`flex-col ${tab === "brands" ? "flex" : "hidden"} lg:flex`}
         >
-          <div className="flex items-center justify-between px-1 pb-1">
-            <h2 className="text-[17px] font-bold text-ink">{t("catalog.brands")}</h2>
-            <button
-              onClick={() => setAddingBrand((v) => !v)}
-              className="h-10 rounded-xl bg-ink px-3.5 text-[13px] font-semibold text-surface transition hover:opacity-90"
-            >
-              + {t("catalog.addBrand")}
-            </button>
-          </div>
-
-          {addingBrand && (
-            <AddField
-              placeholder={t("catalog.addBrand")}
-              onAdd={(v) => {
-                setAddingBrand(false);
-                run(() => createBrand(v));
-              }}
-              onCancel={() => setAddingBrand(false)}
-            />
-          )}
+          <h2 className={`mb-1 hidden items-baseline gap-2 lg:flex ${heading}`}>
+            {t("catalog.brands")}
+            <span className="font-normal text-ink-faint">{companies.length}</span>
+            <span className="ml-auto font-normal text-ink-faint">
+              {models.length} {t("catalog.models")}
+            </span>
+          </h2>
 
           {companies.length === 0 && <Empty text={t("catalog.noBrands")} />}
           {companies.map((c) => {
             const own = models.filter((m) => m.company_id === c.id);
             const open = openBrand === c.id;
             return (
-              <div
-                key={c.id}
-                className={`overflow-hidden rounded-2xl ${open ? "bg-surface-soft" : "bg-surface"} border border-surface-border`}
-              >
-                <div className="flex items-center gap-1 pr-2">
+              <div key={c.id} className="flex flex-col">
+                <div
+                  className={`-mx-2 flex items-center gap-1 rounded-md pr-1 transition ${
+                    open ? "bg-surface-soft" : "hover:bg-surface-soft"
+                  }`}
+                >
                   <button
                     onClick={() => setOpenBrand(open ? null : c.id)}
                     aria-expanded={open}
-                    className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 px-3 py-2.5 text-left"
+                    className="flex min-h-[48px] min-w-0 flex-1 items-center gap-3 px-2 text-left"
                   >
-                    <span className="flex h-[38px] w-[38px] shrink-0 items-center justify-center rounded-xl bg-surface-soft text-[13px] font-bold text-ink-muted">
+                    <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-md bg-surface-soft text-[11px] font-semibold text-ink-muted">
                       {c.name.slice(0, 2).toUpperCase()}
                     </span>
-                    <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-center md:gap-3">
-                      <span className="truncate text-[15px] font-semibold text-ink">{c.name}</span>
-                      <span className="text-xs text-ink-muted md:ml-auto">
-                        {own.length} {t("catalog.models")}
-                      </span>
+                    <span className="min-w-0 flex-1 truncate text-[15px] text-ink">{c.name}</span>
+                    <span className="shrink-0 text-[13px] text-ink-faint">
+                      {own.length === 0 ? t("catalog.noModelsShort") : `${own.length} ${t(own.length === 1 ? "catalog.model" : "catalog.models")}`}
                     </span>
                     <ChevronIcon
-                      className={`h-4 w-4 shrink-0 text-ink-muted transition-transform ${open ? "rotate-180" : ""}`}
+                      className={`h-4 w-4 shrink-0 text-ink-faint transition-transform ${open ? "rotate-180" : ""}`}
                     />
                   </button>
                   {manager && (
@@ -158,9 +132,9 @@ export default function CatalogView({
                 </div>
 
                 {open && (
-                  <div className="flex flex-wrap items-center gap-2 px-3 pb-3.5 pt-0.5 md:pl-[62px]">
+                  <div className="flex flex-wrap items-center gap-1.5 pb-3 pl-[42px] pt-2">
                     {own.length === 0 && (
-                      <p className="mr-1 text-xs text-ink-muted">{t("catalog.noModels")}</p>
+                      <p className="mr-1 text-[13px] text-ink-muted">{t("catalog.noModels")}</p>
                     )}
                     {own.map((m) => (
                       <Chip
@@ -182,39 +156,57 @@ export default function CatalogView({
                       onAdd={(v) => run(() => createModel(c.id, v))}
                     />
                     {own.length > 0 && (
-                      <p className="w-full pt-1 text-xs text-ink-muted">
-                        {t("catalog.warrantyHint")}
-                      </p>
+                      <p className="w-full pt-1 text-xs text-ink-faint">{t("catalog.warrantyHint")}</p>
                     )}
                   </div>
                 )}
               </div>
             );
           })}
+
+          {addingBrand ? (
+            <div className="mt-2">
+              <AddField
+                placeholder={t("catalog.addBrand")}
+                onAdd={(v) => {
+                  setAddingBrand(false);
+                  run(() => createBrand(v));
+                }}
+                onCancel={() => setAddingBrand(false)}
+              />
+            </div>
+          ) : (
+            <button
+              onClick={() => setAddingBrand(true)}
+              className="-mx-2 mt-1 flex h-10 items-center gap-2 self-start rounded-md px-2 text-sm text-ink-muted transition hover:bg-surface-soft hover:text-ink"
+            >
+              <PlusIcon className="h-4 w-4" />
+              {t("catalog.addBrand")}
+            </button>
+          )}
         </section>
 
         {/* Cities */}
         <section
           aria-label={t("catalog.cities")}
-          className={`${panel} flex-col gap-3.5 ${tab === "cities" ? "flex" : "hidden"} lg:flex`}
+          className={`flex-col gap-3 ${tab === "cities" ? "flex" : "hidden"} pt-3 lg:flex lg:pt-0`}
         >
-          <div className="flex items-center justify-between px-1">
-            <h2 className="text-[17px] font-bold text-ink">{t("catalog.cities")}</h2>
-            <span className="text-xs text-ink-muted">{cities.length}</span>
-          </div>
+          <h2 className={`hidden items-baseline gap-2 lg:flex ${heading}`}>
+            {t("catalog.cities")}
+            <span className="font-normal text-ink-faint">{cities.length}</span>
+          </h2>
           <AddField
             alwaysOpen
             placeholder={t("catalog.addCity")}
             onAdd={(v) => run(() => createCity(v))}
           />
           {cities.length === 0 && <Empty text={t("catalog.noCities")} />}
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-1.5">
             {cities.map((c) => (
               <Chip
                 key={c.id}
                 name={c.name}
                 manager={manager}
-                icon={<PinIcon className="h-[13px] w-[13px] text-[rgb(var(--tone-done-ink))]" />}
                 onRename={(v) => run(() => renameCity(c.id, v))}
                 onDelete={() =>
                   confirm(t("catalog.confirmDeleteCity")) && run(() => deleteCity(c.id))
@@ -225,12 +217,7 @@ export default function CatalogView({
         </section>
       </div>
 
-      {!manager && (
-        <div className="flex items-center gap-2.5 rounded-[14px] bg-brand-50 px-4 py-3 text-[13px] text-brand-800">
-          <InfoIcon className="h-4 w-4 shrink-0" />
-          {t("catalog.readOnlyNote")}
-        </div>
-      )}
+      {!manager && <p className="mt-6 text-[13px] text-ink-faint">{t("catalog.readOnlyNote")}</p>}
     </div>
   );
 }
@@ -279,7 +266,7 @@ function Chip({
     return (
       <div className="flex items-center gap-1">
         <input
-          className="input !h-[38px] !w-40 !rounded-xl !px-3 !py-1 !text-sm"
+          className="input !h-8 !w-40 !rounded-md !px-3 !py-1 !text-sm"
           value={draft}
           autoFocus
           onChange={(e) => setDraft(e.target.value)}
@@ -290,7 +277,7 @@ function Chip({
         />
         {warranty && (
           <input
-            className="input !h-[38px] !w-24 !rounded-xl !px-3 !py-1 !text-sm"
+            className="input !h-8 !w-24 !rounded-md !px-3 !py-1 !text-sm"
             inputMode="numeric"
             value={months}
             placeholder={t("catalog.warrantyMonths")}
@@ -305,14 +292,14 @@ function Chip({
         )}
         <button
           onClick={save}
-          className="h-[38px] rounded-xl bg-ink px-3 text-xs font-semibold text-surface"
+          className="h-8 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700"
         >
           {t("common.save")}
         </button>
         <button
           onClick={onDelete}
           aria-label={t("common.delete")}
-          className="h-[38px] rounded-xl px-2.5 text-xs font-semibold"
+          className="h-8 rounded-md px-2.5 text-xs font-semibold"
           style={{ color: "rgb(var(--tone-stuck-ink))" }}
         >
           {t("common.delete")}
@@ -324,7 +311,7 @@ function Chip({
             setEditing(false);
           }}
           aria-label="Cancel"
-          className="h-[38px] rounded-xl px-2 text-xs text-ink-muted"
+          className="h-8 rounded-md px-2 text-xs text-ink-muted"
         >
           ✕
         </button>
@@ -333,12 +320,10 @@ function Chip({
   }
 
   const cls =
-    "flex h-[38px] items-center gap-1.5 rounded-xl border border-surface-border bg-surface px-3.5 text-[13px] font-medium text-ink";
+    "flex h-8 items-center gap-1.5 rounded bg-surface-soft px-2.5 text-sm text-ink";
   const badge = warranty ? (
     <span
-      className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-        warranty.months === null ? "tone-neutral" : "tone-done"
-      }`}
+      className={`text-xs ${warranty.months === null ? "text-ink-faint" : "text-ink-muted"}`}
       title={t("catalog.warrantyHint")}
     >
       {warranty.months === null
@@ -354,7 +339,7 @@ function Chip({
         setEditing(true);
       }}
       title={t("common.edit")}
-      className={`${cls} transition hover:border-ink-faint`}
+      className={`${cls} transition hover:bg-surface-border`}
     >
       {icon}
       {name}
@@ -366,6 +351,14 @@ function Chip({
       {name}
       {badge}
     </span>
+  );
+}
+
+function PlusIcon(p: React.SVGProps<SVGSVGElement>) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" aria-hidden="true" {...p}>
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 
@@ -391,7 +384,7 @@ function RowActions({
     return (
       <div className="flex shrink-0 items-center gap-1">
         <input
-          className="input !h-9 !w-32 !rounded-xl !px-3 !py-1 !text-sm sm:!w-44"
+          className="input !h-9 !w-32 !rounded-md !px-3 !py-1 !text-sm sm:!w-44"
           value={draft}
           autoFocus
           onChange={(e) => setDraft(e.target.value)}
@@ -400,7 +393,7 @@ function RowActions({
             if (e.key === "Escape") setEditing(false);
           }}
         />
-        <button onClick={save} className="h-9 rounded-xl bg-ink px-3 text-xs font-semibold text-surface">
+        <button onClick={save} className="h-9 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700">
           {t("common.save")}
         </button>
         <button
@@ -408,7 +401,7 @@ function RowActions({
             setDraft(name);
             setEditing(false);
           }}
-          className="h-9 rounded-xl px-2 text-xs text-ink-muted"
+          className="h-9 rounded-md px-2 text-xs text-ink-muted"
           aria-label="Cancel"
         >
           ✕
@@ -461,7 +454,7 @@ function AddField({
   return (
     <div className="flex gap-2">
       <input
-        className="input !h-11 min-w-0 flex-1 !rounded-xl !py-0"
+        className="input !h-11 min-w-0 flex-1 !rounded-md !py-0"
         value={draft}
         autoFocus={!alwaysOpen}
         placeholder={`${placeholder}…`}
@@ -474,7 +467,7 @@ function AddField({
       />
       <button
         onClick={submit}
-        className="h-11 shrink-0 rounded-xl bg-ink px-4 text-[13px] font-semibold text-surface transition hover:opacity-90"
+        className="btn-primary h-11 shrink-0 px-4 py-0"
       >
         {t("common.add")}
       </button>
@@ -482,7 +475,7 @@ function AddField({
         <button
           onClick={onCancel}
           aria-label="Cancel"
-          className="h-11 shrink-0 rounded-xl px-2.5 text-ink-muted"
+          className="h-11 shrink-0 rounded-md px-2.5 text-ink-muted"
         >
           ✕
         </button>
@@ -508,7 +501,7 @@ function AddChip({ label, onAdd }: { label: string; onAdd: (name: string) => voi
     return (
       <button
         onClick={() => setOpen(true)}
-        className="h-[38px] rounded-xl border-[1.5px] border-dashed border-ink-faint px-3.5 text-[13px] font-semibold text-brand-600 transition hover:bg-surface"
+        className="flex h-8 items-center rounded px-2 text-sm text-ink-muted transition hover:bg-surface-border hover:text-ink"
       >
         + {label}
       </button>
@@ -518,7 +511,7 @@ function AddChip({ label, onAdd }: { label: string; onAdd: (name: string) => voi
   return (
     <div className="flex items-center gap-1">
       <input
-        className="input !h-[38px] !w-40 !rounded-xl !px-3 !py-1 !text-sm"
+        className="input !h-8 !w-40 !rounded-md !px-3 !py-1 !text-sm"
         value={draft}
         autoFocus
         placeholder={label}
@@ -528,13 +521,13 @@ function AddChip({ label, onAdd }: { label: string; onAdd: (name: string) => voi
           if (e.key === "Escape") setOpen(false);
         }}
       />
-      <button onClick={submit} className="h-[38px] rounded-xl bg-ink px-3 text-xs font-semibold text-surface">
+      <button onClick={submit} className="h-8 rounded-md bg-brand-600 px-3 text-xs font-semibold text-white hover:bg-brand-700">
         {t("common.add")}
       </button>
       <button
         onClick={() => setOpen(false)}
         aria-label="Cancel"
-        className="h-[38px] rounded-xl px-2 text-xs text-ink-muted"
+        className="h-8 rounded-md px-2 text-xs text-ink-muted"
       >
         ✕
       </button>
@@ -546,22 +539,6 @@ function ChevronIcon(p: React.SVGProps<SVGSVGElement>) {
   return (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" {...p}>
       <path d="m6 9 6 6 6-6" />
-    </svg>
-  );
-}
-function PinIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" {...p}>
-      <path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z" />
-      <circle cx="12" cy="9" r="2.5" />
-    </svg>
-  );
-}
-function InfoIcon(p: React.SVGProps<SVGSVGElement>) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" {...p}>
-      <circle cx="12" cy="12" r="9" />
-      <path d="M12 11v5M12 8h.01" />
     </svg>
   );
 }
