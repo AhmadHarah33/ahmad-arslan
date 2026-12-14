@@ -56,86 +56,102 @@ export default function DocumentsView({
     router.push(`/documents/${(res as { document: DocumentRow }).document.id}`);
   }
 
+  const tabs = [
+    ["mine", t("doc.mine"), mine.length],
+    ["team", t("doc.team"), team.length],
+  ] as const;
+
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-[28px]">{t("doc.title")}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{t("doc.subtitle")}</p>
+    <div className="flex flex-col">
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">{t("doc.title")}</h1>
+      <p className="mt-1 text-[15px] text-ink-muted">{t("doc.subtitle")}</p>
+
+      {/* Toolbar: Mine / Team, then the blue New */}
+      <div className="mt-4 flex items-center gap-1 border-b border-surface-border pb-2">
+        <div role="tablist" aria-label={t("doc.title")} className="flex items-center gap-0.5">
+          {tabs.map(([id, label, n]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={tab === id}
+              onClick={() => setTab(id)}
+              className={`flex h-8 items-center gap-1.5 rounded-md px-2.5 text-[13px] transition ${
+                tab === id ? "bg-surface-soft font-semibold text-ink" : "font-medium text-ink-muted hover:bg-surface-soft hover:text-ink"
+              }`}
+            >
+              {label}
+              <span className="font-normal text-ink-faint">{n}</span>
+            </button>
+          ))}
         </div>
-        <button type="button" className="btn-primary" onClick={add} disabled={creating}>
-          + {t("doc.new")}
+        <span className="flex-1" />
+        <button type="button" className="btn-primary h-8 shrink-0 gap-1.5 px-3 py-0" onClick={add} disabled={creating}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {t("tasks.new")}
         </button>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="seg">
-          <button
-            type="button"
-            className={`seg-btn ${tab === "mine" ? "seg-btn-on" : ""}`}
-            aria-pressed={tab === "mine"}
-            onClick={() => setTab("mine")}
-          >
-            {t("doc.mine")} <span className="text-ink-faint">{mine.length}</span>
-          </button>
-          <button
-            type="button"
-            className={`seg-btn ${tab === "team" ? "seg-btn-on" : ""}`}
-            aria-pressed={tab === "team"}
-            onClick={() => setTab("team")}
-          >
-            {t("doc.team")} <span className="text-ink-faint">{team.length}</span>
-          </button>
-        </div>
+      <label className="mt-4 flex h-11 items-center gap-2.5 rounded-md bg-surface-soft px-3 text-ink-faint md:max-w-[720px]">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className="h-[17px] w-[17px] shrink-0" aria-hidden="true">
+          <circle cx="11" cy="11" r="7" />
+          <path d="m20 20-3.5-3.5" />
+        </svg>
         <input
-          className="input h-10 w-full py-1.5 sm:w-auto sm:min-w-[220px] sm:flex-1 sm:max-w-xs"
+          className="min-w-0 flex-1 bg-transparent text-[15px] text-ink outline-none placeholder:text-ink-faint"
           type="search"
+          aria-label={t("doc.search")}
           placeholder={t("doc.search")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
-      </div>
+      </label>
 
       {list.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-surface-border px-4 py-10 text-center">
+        <div className="py-10 md:max-w-[720px]">
           <p className="text-sm text-ink-muted">
             {needle ? t("doc.noMatch") : tab === "mine" ? t("doc.emptyMine") : t("doc.emptyTeam")}
           </p>
           {tab === "mine" && !needle && (
-            <button type="button" className="btn-primary mt-4" onClick={add} disabled={creating}>
+            <button type="button" className="btn-ghost mt-3" onClick={add} disabled={creating}>
               + {t("doc.new")}
             </button>
           )}
         </div>
       ) : (
-        <ul className="grid gap-2 md:grid-cols-2">
+        <ul className="mt-3 md:max-w-[720px]">
           {list.map((d) => {
             const author = d.created_by ? personOf.get(d.created_by) : undefined;
             const customer = customerOf.get(d.customer_id ?? "");
             const excerpt = docExcerpt(d.body);
             return (
-              <li key={d.id}>
+              <li key={d.id} className="border-b border-surface-border">
                 <Link
                   href={`/documents/${d.id}`}
-                  className="card flex h-full flex-col gap-1 rounded-2xl p-4 transition hover:border-ink-faint"
+                  className="-mx-2 flex flex-col gap-1 rounded-md px-2 py-3.5 transition hover:bg-surface-soft"
                 >
-                  <span className="flex items-start gap-2">
-                    <span className="min-w-0 flex-1 truncate text-[15px] font-semibold text-ink">
+                  <span className="flex items-start gap-2.5">
+                    <span className="min-w-0 flex-1 text-[15px] font-medium leading-snug text-ink">
                       {d.title || t("doc.untitled")}
                     </span>
                     {d.shared && tab === "mine" && (
-                      <span className="shrink-0 rounded-full bg-surface-soft px-2 py-0.5 text-[11px] font-semibold text-ink-muted">
+                      <span
+                        className="shrink-0 rounded px-2 py-0.5 text-xs font-medium"
+                        style={{ background: "rgb(var(--tone-progress) / 0.16)", color: "rgb(var(--tone-progress-ink))" }}
+                      >
                         {t("doc.sharedBadge")}
                       </span>
                     )}
                   </span>
-                  <span className="truncate text-xs text-ink-muted">
-                    {[d.number, customer, formatDate(d.updated_at.slice(0, 10))].filter(Boolean).join(" · ")}
+                  <span className="truncate text-[13px] text-ink-muted">
+                    {[d.number, customer, formatDate(d.updated_at.slice(0, 10))].filter(Boolean).join(", ")}
                   </span>
-                  {excerpt && <span className="line-clamp-2 text-[13px] text-ink-faint">{excerpt}</span>}
+                  {excerpt && <span className="line-clamp-2 text-[13px] leading-relaxed text-ink-faint">{excerpt}</span>}
                   {tab === "team" && author && (
-                    <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-muted">
-                      <Avatar id={author.id} name={author.name} src={profileImageUrl(author.avatar_path)} size={20} />
+                    <span className="mt-1 flex items-center gap-1.5 text-[13px] text-ink-muted">
+                      <Avatar id={author.id} name={author.name} src={profileImageUrl(author.avatar_path)} size={18} />
                       {author.name}
                     </span>
                   )}

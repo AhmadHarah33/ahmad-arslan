@@ -110,7 +110,7 @@ export default function DocumentEditor({
     return (
       <div className="mx-auto max-w-4xl">
         <div className="mb-4 h-10 animate-pulse rounded-xl bg-surface-soft" />
-        <div className="h-[70vh] animate-pulse rounded-2xl bg-surface-soft" />
+        <div className="h-[70vh] animate-pulse rounded-lg bg-surface-soft" />
       </div>
     );
   }
@@ -394,7 +394,7 @@ function EditorScreen({
             ))}
           </select>
           <label className="flex cursor-pointer items-center gap-2">
-            <span aria-hidden className={`relative h-5 w-9 rounded-full transition ${form.shared ? "bg-ink" : "bg-surface-border"}`}>
+            <span aria-hidden className={`relative h-5 w-9 rounded-full transition ${form.shared ? "bg-brand-600" : "bg-surface-border"}`}>
               <span
                 className="absolute top-0.5 h-4 w-4 rounded-full bg-surface shadow transition-all"
                 style={{ left: form.shared ? 18 : 2 }}
@@ -434,7 +434,7 @@ function EditorScreen({
       />
 
       {/* The page */}
-      <div className="doc-paper rounded-2xl border border-surface-border p-5 shadow-sm md:px-12 md:py-10">
+      <div className="doc-paper rounded-lg border border-surface-border p-5 shadow-sm md:px-12 md:py-10">
         <div className="mb-5 flex items-start justify-between gap-4 border-b-2 border-[#323490] pb-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/brand/mars-med-dent-logo.webp" alt="" className="h-9 w-auto" />
@@ -523,7 +523,7 @@ function Toolbar({ editor, onImage }: { editor: Editor; onImage: () => void }) {
   const onLink = editor.isActive("link");
 
   return (
-    <div className="sticky top-2 z-20 mb-3 rounded-2xl border border-surface-border bg-surface shadow-sm">
+    <div className="sticky top-2 z-20 mb-3 rounded-lg border border-surface-border bg-surface shadow-sm">
       <div className="flex flex-wrap items-center gap-0.5 px-1.5 py-1.5" data-no-swipe>
         <Btn label={t("doc.tUndo")} onClick={() => editor.chain().focus().undo().run()} disabled={!editor.can().undo()}>
           <IconArrowBackUp size={18} />
@@ -697,7 +697,7 @@ function Btn({
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
       className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg transition active:scale-95 disabled:opacity-30 ${
-        on ? "bg-ink text-surface" : "text-ink-muted hover:bg-surface-soft hover:text-ink"
+        on ? "bg-surface-soft text-ink" : "text-ink-muted hover:bg-surface-soft hover:text-ink"
       }`}
     >
       {children}
@@ -735,8 +735,8 @@ function Chip({
       type="button"
       onMouseDown={(e) => e.preventDefault()}
       onClick={onClick}
-      className={`flex h-8 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-semibold transition ${
-        on ? "border-ink bg-ink text-surface" : "border-surface-border text-ink hover:border-ink-faint"
+      className={`flex h-8 shrink-0 items-center gap-1 rounded-md border px-2.5 text-xs font-semibold transition ${
+        on ? "border-brand-600 bg-brand-600/10 text-brand-600" : "border-surface-border text-ink hover:border-ink-faint"
       }`}
       style={danger ? { color: "rgb(var(--tone-stuck-ink))" } : undefined}
     >
