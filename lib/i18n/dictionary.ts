@@ -227,6 +227,13 @@ const en = {
   "customers.unspecified": "Unspecified",
 
   // Spare parts
+  "parts.summary": "{n} parts from {c} suppliers.",
+  "parts.summaryLow": "{n} running low.",
+  "parts.summaryNeg": "{n} below zero, needs a recount.",
+  "parts.view": "View",
+  "parts.viewList": "List with photos",
+  "parts.viewGrid": "Photo grid",
+  "parts.inStockLower": "in stock",
   "parts.title": "Spare parts",
   "parts.subtitle": "Stock by supplier company",
   "parts.ofParts": "of all parts",
@@ -1387,6 +1394,13 @@ const tr: Record<StringKey, string> = {
   "customers.warrantyBanner": "Garantisi yakında bitenler",
   "customers.unspecified": "Belirtilmemiş",
 
+  "parts.summary": "{c} tedarikçiden {n} parça.",
+  "parts.summaryLow": "{n} tanesi azalıyor.",
+  "parts.summaryNeg": "{n} tanesi sıfırın altında, sayım gerekli.",
+  "parts.view": "Görünüm",
+  "parts.viewList": "Fotoğraflı liste",
+  "parts.viewGrid": "Fotoğraf ızgarası",
+  "parts.inStockLower": "stokta",
   "parts.title": "Yedek parçalar",
   "parts.subtitle": "Tedarikçi firmaya göre stok",
   "parts.ofParts": "tüm parçaların",
