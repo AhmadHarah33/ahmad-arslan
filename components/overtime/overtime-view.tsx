@@ -102,62 +102,68 @@ export default function OvertimeView({
     setEditing(null);
   }
 
+  const dayFmt = (d: string, opts: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(lang === "tr" ? "tr-TR" : "en-GB", opts).format(new Date(`${d}T12:00:00`));
+
   const row = (e: OvertimeEntry, opts: { showPerson: boolean; actions: boolean }) => {
     const p = personOf.get(e.profile_id);
     const where = e.place === "office" ? t("ot.office") : customerOf.get(e.customer_id ?? "") || t("ot.site");
     const canEdit = e.profile_id === me && e.status === "pending";
+    const tone = TONE[e.status];
     return (
-      <li key={e.id} className="rounded-2xl border border-surface-border bg-surface p-3">
+      <li key={e.id} className="border-b border-surface-border py-3 first:border-t">
         <div className="flex items-start gap-3">
-          {opts.showPerson && p && (
-            <Avatar id={p.id} name={p.name} src={profileImageUrl(p.avatar_path)} size={36} />
-          )}
+          <div className="w-10 shrink-0 text-center">
+            <div className="text-lg font-semibold leading-tight tabular-nums text-ink">{Number(e.work_date.slice(8))}</div>
+            <div className="text-xs capitalize text-ink-muted">{dayFmt(e.work_date, { weekday: "short" })}</div>
+          </div>
           <button
             type="button"
             disabled={!canEdit}
             onClick={() => setEditing(e)}
             className="min-w-0 flex-1 text-left disabled:cursor-default"
           >
-            {opts.showPerson && p && <span className="block text-sm font-semibold text-ink">{p.name}</span>}
-            <span className="block text-sm text-ink">
-              <span className="font-semibold">{formatDate(e.work_date)}</span>
-              <span className="text-ink-muted">
-                {" "}
-                · {e.start_time.slice(0, 5)}–{e.end_time.slice(0, 5)} · {where}
+            {opts.showPerson && p && (
+              <span className="mb-0.5 flex items-center gap-1.5 text-[13px] font-medium text-ink-muted">
+                <Avatar id={p.id} name={p.name} src={profileImageUrl(p.avatar_path)} size={18} />
+                {p.name}
               </span>
+            )}
+            <span className="block whitespace-pre-wrap text-[15px] font-medium text-ink">
+              {e.note || where}
             </span>
-            {e.note && <span className="mt-0.5 block whitespace-pre-wrap text-xs text-ink-muted">{e.note}</span>}
+            <span className="mt-0.5 block text-[13px] text-ink-muted">
+              {e.start_time.slice(0, 5)}–{e.end_time.slice(0, 5)}, {where}
+              {opts.showPerson && monthKey(e.work_date) !== month ? `, ${formatDate(e.work_date)}` : ""}
+            </span>
             {e.status === "rejected" && e.decision_note && (
-              <span className="mt-1 block text-xs" style={{ color: "rgb(var(--tone-stuck-ink))" }}>
+              <span className="mt-1 block text-[13px]" style={{ color: "rgb(var(--tone-stuck-ink))" }}>
                 {t("ot.rejectedBecause")} {e.decision_note}
               </span>
             )}
           </button>
-          <div className="flex shrink-0 flex-col items-end gap-1.5">
-            <span className="text-base font-bold tabular-nums text-ink">{hm(e.minutes)}</span>
+          <div className="flex shrink-0 flex-col items-end gap-1">
+            <span className="text-[15px] font-semibold tabular-nums text-ink">{hm(e.minutes)}</span>
             <span
-              className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
-              style={{
-                background: `rgb(var(--tone-${TONE[e.status]}) / 0.16)`,
-                color: `rgb(var(--tone-${TONE[e.status]}-ink))`,
-              }}
+              className="rounded px-2 py-0.5 text-xs font-medium"
+              style={{ background: `rgb(var(--tone-${tone}) / 0.16)`, color: `rgb(var(--tone-${tone}-ink))` }}
             >
               {t(`ot.status.${e.status}` as StringKey)}
             </span>
           </div>
         </div>
         {opts.actions && (
-          <div className="mt-2.5 flex flex-wrap justify-end gap-2 border-t border-surface-border pt-2.5">
+          <div className="mt-2.5 flex flex-wrap justify-end gap-2 pl-[52px]">
             {e.status !== "pending" ? (
-              <button type="button" className="btn-ghost py-2" disabled={busy === e.id} onClick={() => decide(e, "pending")}>
+              <button type="button" className="btn-ghost h-9 py-0" disabled={busy === e.id} onClick={() => decide(e, "pending")}>
                 {t("ot.reopen")}
               </button>
             ) : (
               <>
-                <button type="button" className="btn-danger py-2" disabled={busy === e.id} onClick={() => setRejecting(e)}>
+                <button type="button" className="btn-ghost h-9 py-0" disabled={busy === e.id} onClick={() => setRejecting(e)}>
                   {t("ot.reject")}
                 </button>
-                <button type="button" className="btn-primary py-2" disabled={busy === e.id} onClick={() => decide(e, "approved")}>
+                <button type="button" className="btn-primary h-9 py-0" disabled={busy === e.id} onClick={() => decide(e, "approved")}>
                   {t("ot.approve")}
                 </button>
               </>
@@ -168,47 +174,22 @@ export default function OvertimeView({
     );
   };
 
+  const heading = "mb-1.5 flex items-baseline gap-2 text-sm font-semibold text-ink-muted";
+
   return (
-    <div>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-ink md:text-[28px]">{t("ot.title")}</h1>
-          <p className="mt-1 text-sm text-ink-muted">{isHead ? t("ot.subtitleHead") : t("ot.subtitle")}</p>
-        </div>
-        <button type="button" className="btn-primary" onClick={() => setEditing("new")}>
-          + {t("ot.add")}
-        </button>
-      </div>
+    <div className="flex flex-col">
+      <h1 className="text-[30px] font-bold leading-tight tracking-[-0.02em] text-ink md:text-4xl">{t("ot.title")}</h1>
+      <p className="mt-1 text-[15px] text-ink-muted">{isHead ? t("ot.subtitleHead") : t("ot.subtitle")}</p>
 
-      {/* Head: what is waiting for a decision, whatever the month. */}
-      {isHead && waiting.length > 0 && (
-        <section className="mb-6">
-          <p className="mb-2 text-sm font-bold text-ink">
-            {t("ot.waiting")} <span className="text-ink-faint">({waiting.length})</span>
-          </p>
-          <ul className="flex flex-col gap-2">{waiting.map((e) => row(e, { showPerson: true, actions: true }))}</ul>
-        </section>
-      )}
-
-      {/* Month switcher */}
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="seg">
-          <button type="button" className="seg-btn" aria-label={t("ot.prevMonth")} onClick={() => setMonth((m) => shiftMonth(m, -1))}>
-            ‹
-          </button>
-          <span className="min-w-[130px] px-2 text-center text-sm font-semibold capitalize text-ink">{monthLabel}</span>
-          <button
-            type="button"
-            className="seg-btn"
-            aria-label={t("ot.nextMonth")}
-            disabled={month >= thisMonth()}
-            onClick={() => setMonth((m) => shiftMonth(m, 1))}
-          >
-            ›
-          </button>
-        </div>
+      {/* Toolbar */}
+      <div className="mt-4 flex items-center gap-1 border-b border-surface-border pb-2">
         {isHead && (
-          <select className="input h-10 w-auto py-1.5" value={person} onChange={(e) => setPerson(e.target.value)}>
+          <select
+            className="h-8 rounded-md border-0 bg-transparent px-2 text-[13px] font-medium text-ink-muted outline-none hover:bg-surface-soft"
+            value={person}
+            aria-label={t("ot.person")}
+            onChange={(e) => setPerson(e.target.value)}
+          >
             <option value="">{t("ot.everyone")}</option>
             {people.map((p) => (
               <option key={p.id} value={p.id}>
@@ -217,63 +198,109 @@ export default function OvertimeView({
             ))}
           </select>
         )}
+        <span className="flex-1" />
+        <button type="button" className="btn-primary h-8 shrink-0 gap-1.5 px-3 py-0" onClick={() => setEditing("new")}>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" className="h-3.5 w-3.5" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          {t("ot.add")}
+        </button>
       </div>
 
-      {/* Totals */}
-      {isHead ? (
-        totals.length > 0 &&
-        !person && (
-          <section className="card mb-4 overflow-hidden">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-ink-faint">
-                  <th className="px-4 py-2.5 font-semibold">{t("ot.person")}</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">{t("ot.status.approved")}</th>
-                  <th className="px-4 py-2.5 text-right font-semibold">{t("ot.status.pending")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {totals.map(([id, v]) => {
-                  const p = personOf.get(id);
-                  return (
-                    <tr key={id} className="border-t border-surface-border">
-                      <td className="px-4 py-2.5">
-                        <button type="button" className="flex items-center gap-2 text-ink" onClick={() => setPerson(id)}>
-                          {p && <Avatar id={p.id} name={p.name} src={profileImageUrl(p.avatar_path)} size={26} />}
-                          {p?.name ?? "?"}
-                        </button>
-                      </td>
-                      <td className="px-4 py-2.5 text-right font-bold tabular-nums text-ink">{hm(v.approved)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums text-ink-muted">{v.pending ? hm(v.pending) : "—"}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+      <div className="md:max-w-[720px]">
+        {/* Head: what is waiting for a decision, whatever the month. */}
+        {isHead && waiting.length > 0 && (
+          <section className="mt-6">
+            <h2 className={heading}>
+              {t("ot.waiting")}
+              <span className="font-normal text-ink-faint">{waiting.length}</span>
+            </h2>
+            <ul>{waiting.map((e) => row(e, { showPerson: true, actions: true }))}</ul>
           </section>
-        )
-      ) : (
-        <div className="mb-4 grid grid-cols-2 gap-3">
-          <div className="card p-4">
-            <p className="text-xs text-ink-muted">{t("ot.approvedMonth")}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{hm(sum(mine, "approved"))}</p>
-          </div>
-          <div className="card p-4">
-            <p className="text-xs text-ink-muted">{t("ot.waitingMonth")}</p>
-            <p className="mt-1 text-2xl font-bold tabular-nums text-ink">{hm(sum(mine, "pending"))}</p>
-          </div>
-        </div>
-      )}
+        )}
 
-      {inMonth.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-surface-border px-4 py-6 text-center text-sm text-ink-faint">
-          {t("ot.none")}
-        </p>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {inMonth.map((e) => row(e, { showPerson: isHead, actions: false }))}
-        </ul>
-      )}
+        {/* Month switcher */}
+        <div className="mt-6 flex items-center justify-between border-y border-surface-border">
+          <button
+            type="button"
+            className="icon-btn h-11 w-11 text-lg text-ink-muted"
+            aria-label={t("ot.prevMonth")}
+            onClick={() => setMonth((m) => shiftMonth(m, -1))}
+          >
+            ‹
+          </button>
+          <span className="text-[15px] font-semibold capitalize text-ink">{monthLabel}</span>
+          <button
+            type="button"
+            className="icon-btn h-11 w-11 text-lg text-ink-muted disabled:opacity-30"
+            aria-label={t("ot.nextMonth")}
+            disabled={month >= thisMonth()}
+            onClick={() => setMonth((m) => shiftMonth(m, 1))}
+          >
+            ›
+          </button>
+        </div>
+
+        {/* Totals */}
+        {isHead ? (
+          totals.length > 0 &&
+          !person && (
+            <section className="mt-5">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-[13px] text-ink-muted">
+                    <th className="py-2 font-normal">{t("ot.person")}</th>
+                    <th className="py-2 text-right font-normal">{t("ot.status.approved")}</th>
+                    <th className="py-2 text-right font-normal">{t("ot.status.pending")}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {totals.map(([id, v]) => {
+                    const p = personOf.get(id);
+                    return (
+                      <tr key={id} className="border-t border-surface-border">
+                        <td className="py-2">
+                          <button type="button" className="-mx-1 flex items-center gap-2 rounded-md px-1 py-0.5 text-ink hover:bg-surface-soft" onClick={() => setPerson(id)}>
+                            {p && <Avatar id={p.id} name={p.name} src={profileImageUrl(p.avatar_path)} size={24} />}
+                            {p?.name ?? "?"}
+                          </button>
+                        </td>
+                        <td className="py-2 text-right font-semibold tabular-nums text-ink">{hm(v.approved)}</td>
+                        <td className="py-2 text-right tabular-nums text-ink-muted">{v.pending ? hm(v.pending) : "—"}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </section>
+          )
+        ) : (
+          <div className="mt-4 grid grid-cols-2 gap-3">
+            <div>
+              <p className="text-[13px] text-ink-muted">{t("ot.approvedMonth")}</p>
+              <p className="mt-0.5 text-[26px] font-semibold tabular-nums text-ink">{hm(sum(mine, "approved"))}</p>
+            </div>
+            <div>
+              <p className="text-[13px] text-ink-muted">{t("ot.waitingMonth")}</p>
+              <p className={`mt-0.5 text-[26px] font-semibold tabular-nums ${sum(mine, "pending") ? "text-ink" : "text-ink-faint"}`}>
+                {hm(sum(mine, "pending"))}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <section className="mt-7">
+          <h2 className={heading}>
+            {t("ot.entries")}
+            <span className="font-normal text-ink-faint">{inMonth.length}</span>
+          </h2>
+          {inMonth.length === 0 ? (
+            <p className="py-6 text-sm text-ink-faint">{t("ot.none")}</p>
+          ) : (
+            <ul>{inMonth.map((e) => row(e, { showPerson: isHead, actions: false }))}</ul>
+          )}
+        </section>
+      </div>
 
       {editing && (
         <EntryForm
