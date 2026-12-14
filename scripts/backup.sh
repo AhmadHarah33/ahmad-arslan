@@ -26,13 +26,11 @@ mkdir -p "$DIR"
 FILE="$DIR/mars-$(date +%Y%m%d-%H%M%S).sql"
 
 echo "Backing up $CONTAINER to $FILE"
-docker exec "$CONTAINER" pg_dump -U postgres --no-owner --no-privileges postgres > "$FILE"
-
-# A failed dump still creates an empty/partial file above (pg_dump's own
-# error goes to stderr, not into $FILE) — catch that before it silently
-# evicts a good backup below.
-if [ ! -s "$FILE" ]; then
-  echo "Backup failed: $FILE is empty. Removing it." >&2
+# A failed dump still leaves an empty or partial file, so remove it here: without
+# the `if`, `set -e` would quit before any cleanup and the junk file would count
+# toward the retention below, pushing out a good backup.
+if ! docker exec "$CONTAINER" pg_dump -U postgres --no-owner --no-privileges postgres > "$FILE" || [ ! -s "$FILE" ]; then
+  echo "Backup failed: removing $FILE." >&2
   rm -f "$FILE"
   exit 1
 fi
@@ -52,8 +50,8 @@ else
 fi
 
 # Keep the 30 most recent dumps (and 30 file archives).
-ls -1t "$DIR"/mars-2*.sql 2>/dev/null | tail -n +31 | xargs -r rm --
-ls -1t "$DIR"/mars-files-*.tar.gz 2>/dev/null | tail -n +31 | xargs -r rm --
+ls -1t "$DIR"/mars-2*.sql 2>/dev/null | tail -n +31 | xargs -r -d '\n' rm --
+ls -1t "$DIR"/mars-files-*.tar.gz 2>/dev/null | tail -n +31 | xargs -r -d '\n' rm --
 
 echo "Done. $(ls -1 "$DIR"/mars-2*.sql | wc -l) backups retained."
 
@@ -66,8 +64,8 @@ if [ -f "$OFFSITE_CFG" ]; then
   OFFSITE="$(head -n1 "$OFFSITE_CFG" | tr -d '')"
   if mkdir -p "$OFFSITE" 2>/dev/null && cp "$FILE" "$OFFSITE/"; then
     [ -s "$FILES_ARCHIVE" ] && cp "$FILES_ARCHIVE" "$OFFSITE/"
-    ls -1t "$OFFSITE"/mars-2*.sql 2>/dev/null | tail -n +61 | xargs -r rm --
-    ls -1t "$OFFSITE"/mars-files-*.tar.gz 2>/dev/null | tail -n +61 | xargs -r rm --
+    ls -1t "$OFFSITE"/mars-2*.sql 2>/dev/null | tail -n +61 | xargs -r -d '\n' rm --
+    ls -1t "$OFFSITE"/mars-files-*.tar.gz 2>/dev/null | tail -n +61 | xargs -r -d '\n' rm --
     echo "Off-PC copy OK: $OFFSITE"
 
     # The app's source code too (no data, no secrets): only files tracked by git

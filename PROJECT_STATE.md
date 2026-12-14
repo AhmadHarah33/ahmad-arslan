@@ -325,7 +325,7 @@ Migration `20261202000000_service_reports.sql` (additive; applied to live on 202
 - A report keeps a copy of its template (`service_reports.template`, `answers` for custom fields, `template_id` without FK so deleting a template never touches locked reports). Frozen after the engineer signs.
 - "+ New report" asks which template; agreement-visit tasks suggest the agreement template made for the task's model.
 - Printed result ("Sonuç") is plain text now; checklist only prints when the template has one.
-- Note: `scripts/backup.sh` fails to rotate old off-PC copies because of the space in "MARS TST" (rm errors); the backup itself is fine.
+- Fixed 2026-12-14: `scripts/backup.sh` rotation broke on the space in "MARS TST"; the failing `rm` also stopped the script before the off-PC code copy.
 
 ### Multi-day visits + reports on the customer page — added 2026-12-03
 - `service_reports.left_date` (migration `20261203010000_report_left_date.sql`, applied to live after backup `backups/mars-20261203-115147.sql`): null = left the same day; must be >= visit_date; frozen after the engineer signs (separate trigger `service_reports_left_date_guard`). Printed as "03.12.2026 10:00 → 05.12.2026 16:00 (3 gün)" via `visitSpan()`.
