@@ -1,5 +1,15 @@
 # App gaps audit — what the database has vs. what the app shows
 
+> **Update 2026-12-15 (later the same day):** the user signed in as head and
+> confirmed the Order list and Past orders buttons exist and work. They are
+> simply manager-only, so an engineer login never shows them. Section 1 below is
+> the original finding, kept for the record. The user then asked for warranty
+> pieces on orders and a direct-sale feature; both are built and live, see
+> `docs/PLAN_PARTS_WARRANTY_AND_SALES.md`. Still open from this audit: sections
+> 2 (some role/phone-hidden controls, e.g. "New company" shown to engineers)
+> and 3 (`task_comments`, `task_templates` have no UI; cities and machine
+> models have no edit screen).
+
 Audited 2026-12-15 on branch `claude/dashboards-sidebar-profile-settings`.
 Look-only: nothing was built or changed in the app or the database. The live
 DB was read with `select` only. Dev server started on port 3100 (login page

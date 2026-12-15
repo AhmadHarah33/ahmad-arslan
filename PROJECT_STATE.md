@@ -342,3 +342,18 @@ See `docs/APP-GAPS-AUDIT.md`: spare-parts "Order list" / "Past orders" buttons a
 ## Parts sales + order warranty — added 2026-12-15
 Details in `docs/PLAN_PARTS_WARRANTY_AND_SALES.md`. Tables `buyers`, `part_sales`, `part_sale_items`
 (+ `order_list_items.warranty_quantity`), RPC `save_part_sale`, numbers SL-YYYY-NNNN. Migration applied to live.
+
+## How to deploy to live (done by hand 2026-12-15)
+1. `bash scripts/backup.sh` (database, files, off-PC copy). Do this first, always.
+2. Stop any `next dev` (it shares `.next` with the build). Create
+   `C:\Users\MARS TST\mars-ops\maintenance.lock` so the watchdog stays out.
+3. Stop the live node process on port 3000, then `npm run build`
+   (with `PLAYWRIGHT_BROWSERS_PATH=C:\TaskApp\.playwright`).
+4. Delete the lock and start `node node_modules\next\dist\bin\next start` hidden,
+   output to `mars-ops\server.log` / `server-err.log` (or just wait: the watchdog
+   starts it within 2 minutes). Check `/login` returns 200 locally and on the domain.
+5. New migrations are applied to the live DB with
+   `docker exec -i supabase_db_mars-technical-support psql -U postgres -v ON_ERROR_STOP=1 -1 < <file>`
+   then `notify pgrst, 'reload schema'`. Rollbacks live in `supabase/rollbacks/`.
+Downtime is about one to two minutes. The branch deployed on 2026-12-15 was
+`claude/dashboards-sidebar-profile-settings` (not yet merged into the older Vercel branch).
