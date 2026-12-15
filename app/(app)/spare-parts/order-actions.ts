@@ -12,11 +12,17 @@ async function requireManager() {
   return isManager(profile);
 }
 
+// How many pieces of a line are claimed under warranty: 0 up to the quantity.
+function clampWarranty(w: number | undefined, quantity: number): number {
+  const n = Math.floor(Number(w) || 0);
+  return Math.max(0, Math.min(quantity, n));
+}
+
 export async function saveOrderList(input: {
   company_id: string;
   supplier: string;
   notes: string;
-  lines: { spare_part_id: string; quantity: number }[];
+  lines: { spare_part_id: string; quantity: number; warranty_quantity?: number }[];
 }): Promise<{ ok?: boolean; id?: string; error?: string }> {
   if (!(await requireManager())) return { error: "Only managers can create order lists." };
   const lines = input.lines.filter((l) => Number.isInteger(l.quantity) && l.quantity > 0);
@@ -70,6 +76,7 @@ export async function saveOrderList(input: {
         part_number: p.part_number,
         name: p.name,
         quantity: l.quantity,
+        warranty_quantity: clampWarranty(l.warranty_quantity, l.quantity),
         photo_path: photos[0]?.storage_path ?? null,
       };
     })
@@ -92,19 +99,20 @@ export type OrderListRow = {
   created_at: string;
   lines: number;
   pieces: number;
+  warranty: number;
 };
 
 export async function listOrderLists(): Promise<{ rows: OrderListRow[]; error?: string }> {
   const supabase = createClient();
   const { data, error } = await supabase
     .from("order_lists")
-    .select("id, number, company_name, supplier, created_at, order_list_items(quantity)")
+    .select("id, number, company_name, supplier, created_at, order_list_items(quantity, warranty_quantity)")
     .order("created_at", { ascending: false })
     .limit(100);
   if (error) return { rows: [], error: error.message };
   return {
     rows: (data ?? []).map((o) => {
-      const items = (o.order_list_items ?? []) as { quantity: number }[];
+      const items = (o.order_list_items ?? []) as { quantity: number; warranty_quantity: number }[];
       return {
         id: o.id,
         number: Number(o.number),
@@ -113,6 +121,7 @@ export async function listOrderLists(): Promise<{ rows: OrderListRow[]; error?: 
         created_at: o.created_at,
         lines: items.length,
         pieces: items.reduce((s, i) => s + i.quantity, 0),
+        warranty: items.reduce((s, i) => s + (i.warranty_quantity ?? 0), 0),
       };
     }),
   };
@@ -132,6 +141,7 @@ export type OrderListItemRow = {
   part_number: string;
   name: string;
   quantity: number;
+  warranty_quantity: number;
 };
 
 export type OrderListDetail = {
@@ -149,7 +159,7 @@ export async function getOrderList(id: string): Promise<{ order?: OrderListDetai
   const { data, error } = await supabase
     .from("order_lists")
     .select(
-      "id, number, company_id, company_name, supplier, notes, order_list_items(id, spare_part_id, part_number, name, quantity, position)"
+      "id, number, company_id, company_name, supplier, notes, order_list_items(id, spare_part_id, part_number, name, quantity, warranty_quantity, position)"
     )
     .eq("id", id)
     .maybeSingle();
@@ -182,7 +192,10 @@ export async function updateOrderList(
   input: {
     supplier: string;
     notes: string;
-    lines: ({ item_id: string; quantity: number } | { spare_part_id: string; quantity: number })[];
+    lines: (
+      | { item_id: string; quantity: number; warranty_quantity?: number }
+      | { spare_part_id: string; quantity: number; warranty_quantity?: number }
+    )[];
   }
 ): Promise<{ ok?: boolean; error?: string }> {
   if (!(await requireManager())) return { error: "Only managers can edit order lists." };
@@ -202,9 +215,9 @@ export async function updateOrderList(
 
   const existing = (order.order_list_items ?? []) as { id: string; spare_part_id: string | null }[];
   const existingIds = new Set(existing.map((i) => i.id));
-  const kept = lines.filter((l): l is { item_id: string; quantity: number } => "item_id" in l);
+  const kept = lines.filter((l): l is { item_id: string; quantity: number; warranty_quantity?: number } => "item_id" in l);
   const added = lines.filter(
-    (l): l is { spare_part_id: string; quantity: number } => "spare_part_id" in l
+    (l): l is { spare_part_id: string; quantity: number; warranty_quantity?: number } => "spare_part_id" in l
   );
   if (kept.some((l) => !existingIds.has(l.item_id))) {
     return { error: "This order list was changed meanwhile. Close it and open it again." };
@@ -255,7 +268,11 @@ export async function updateOrderList(
     if (!("item_id" in l)) continue;
     const { error } = await supabase
       .from("order_list_items")
-      .update({ quantity: l.quantity, position: i })
+      .update({
+        quantity: l.quantity,
+        warranty_quantity: clampWarranty(l.warranty_quantity, l.quantity),
+        position: i,
+      })
       .eq("id", l.item_id)
       .eq("order_list_id", id);
     if (error) return { error: error.message };
@@ -275,6 +292,7 @@ export async function updateOrderList(
         part_number: p.part_number,
         name: p.name,
         quantity: l.quantity,
+        warranty_quantity: clampWarranty(l.warranty_quantity, l.quantity),
         photo_path: photos[0]?.storage_path ?? null,
       },
     ];

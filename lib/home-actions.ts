@@ -157,6 +157,7 @@ export function managerActions(args: {
   tasks: Task[];
   overtimePending: number;
   customerEdits: number;
+  salesToConfirm: number;
   warrantyEnding: number;
   oldReports: OpenReport[];
 }): ActionItem[] {
@@ -196,6 +197,17 @@ export function managerActions(args: {
       n: args.customerEdits,
       title: t("act.customerEdits"),
       href: "/customers?pending=1",
+    });
+  }
+
+  if (args.salesToConfirm) {
+    items.push({
+      key: "sales",
+      icon: "box",
+      tone: "warn",
+      n: args.salesToConfirm,
+      title: t("act.salesToConfirm"),
+      href: "/spare-parts?open=sales",
     });
   }
 

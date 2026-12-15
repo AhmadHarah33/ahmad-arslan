@@ -177,7 +177,7 @@ export default async function DashboardPage() {
   // customer edits waiting for approval. Each query is allowed to fail quietly
   // (table not there yet) so Home never breaks over a card.
   const manager = profile.role === "head" || profile.role === "organizer";
-  const [repRes, otRes, custRes, machRes] = await Promise.all([
+  const [repRes, otRes, custRes, machRes, saleRes] = await Promise.all([
     supabase
       .from("service_reports")
       .select("id, task_id, status, engineer_id, engineers, updated_at")
@@ -191,7 +191,16 @@ export default async function DashboardPage() {
     manager
       ? supabase.from("customer_machines").select("id", { count: "exact", head: true }).eq("is_approved", false)
       : Promise.resolve({ count: 0 }),
+    // Parts sales the accountant has not confirmed a day after the sale.
+    manager
+      ? supabase
+          .from("part_sales")
+          .select("id", { count: "exact", head: true })
+          .is("accountant_confirmed_at", null)
+          .lt("created_at", new Date(Date.now() - 24 * 3600 * 1000).toISOString())
+      : Promise.resolve({ count: 0 }),
   ]);
+  const salesToConfirm = (saleRes as { count: number | null }).count ?? 0;
   const openReports = ((repRes as { data: unknown }).data ?? []) as OpenReport[];
   const overtimePending = (otRes as { count: number | null }).count ?? 0;
   const customerEdits =
@@ -325,6 +334,7 @@ export default async function DashboardPage() {
             tasks: allTasks,
             overtimePending,
             customerEdits,
+            salesToConfirm,
             warrantyEnding: stats.warrantyEnding.count,
             oldReports: openReports,
           })}
@@ -371,6 +381,7 @@ export default async function DashboardPage() {
             tasks: allTasks,
             overtimePending,
             customerEdits,
+            salesToConfirm,
             warrantyEnding: stats.warrantyEnding.count,
             oldReports: openReports,
           })}

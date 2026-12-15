@@ -18,6 +18,8 @@ const TEXT = {
     partNumber: "Parça no",
     name: "Parça adı",
     qty: "Adet",
+    warranty: "Garanti",
+    warrantyTotal: "Garanti kapsamında",
     notFound: "Sipariş listesi bulunamadı.",
   },
   en: {
@@ -32,6 +34,8 @@ const TEXT = {
     partNumber: "Part number",
     name: "Part name",
     qty: "Qty",
+    warranty: "Warranty",
+    warrantyTotal: "Under warranty",
     notFound: "Order list not found.",
   },
 } as const;
@@ -41,6 +45,7 @@ type Item = {
   part_number: string;
   name: string;
   quantity: number;
+  warranty_quantity: number;
   photo_path: string | null;
 };
 
@@ -59,7 +64,7 @@ export default async function OrderListPrint({
     supabase.from("app_settings").select("*").eq("id", 1).single(),
     supabase
       .from("order_list_items")
-      .select("id, part_number, name, quantity, photo_path")
+      .select("id, part_number, name, quantity, warranty_quantity, photo_path")
       .eq("order_list_id", params.id)
       .order("position"),
   ]);
@@ -68,6 +73,8 @@ export default async function OrderListPrint({
   const company = (settings as typeof DEFAULT_COMPANY | null) ?? DEFAULT_COMPANY;
   const items = (rawItems ?? []) as Item[];
   const pieces = items.reduce((s, i) => s + i.quantity, 0);
+  const warrantyPieces = items.reduce((s, i) => s + (i.warranty_quantity ?? 0), 0);
+  const showWarranty = warrantyPieces > 0;
 
   return (
     <main className="bg-white text-black">
@@ -96,7 +103,7 @@ export default async function OrderListPrint({
           <InfoRow label={L.brand} value={order.company_name || "—"} bold />
           {order.supplier && <InfoRow label={L.supplier} value={order.supplier} />}
           {order.notes && <InfoRow label={L.notes} value={order.notes} />}
-          <InfoRow label={L.lines} value={`${items.length}  ·  ${L.pieces}: ${pieces}`} />
+          <InfoRow label={L.lines} value={`${items.length}  ·  ${L.pieces}: ${pieces}${showWarranty ? `  ·  ${L.warrantyTotal}: ${warrantyPieces}` : ""}`} />
         </tbody>
       </table>
 
@@ -105,17 +112,18 @@ export default async function OrderListPrint({
           <col style={{ width: "6%" }} />
           <col style={{ width: "14%" }} />
           <col style={{ width: "22%" }} />
-          <col style={{ width: "48%" }} />
+          <col style={{ width: showWarranty ? "38%" : "48%" }} />
           <col style={{ width: "10%" }} />
+          {showWarranty && <col style={{ width: "10%" }} />}
         </colgroup>
         {/* thead repeats on every printed page */}
         <thead className="table-header-group">
           <tr className="bg-gray-100 text-left text-black [print-color-adjust:exact]">
-            {["#", L.photo, L.partNumber, L.name, L.qty].map((h, i) => (
+            {["#", L.photo, L.partNumber, L.name, L.qty, ...(showWarranty ? [L.warranty] : [])].map((h, i) => (
               <th
                 key={h}
                 className={`border border-gray-500 px-2 py-1.5 text-[11px] font-bold uppercase tracking-wide ${
-                  i === 0 || i === 1 || i === 4 ? "text-center" : ""
+                  i === 0 || i === 1 || i >= 4 ? "text-center" : ""
                 }`}
               >
                 {h}
@@ -153,6 +161,11 @@ export default async function OrderListPrint({
               <td className="border border-gray-400 px-2 py-1 text-center align-middle text-[15px] font-bold">
                 {it.quantity}
               </td>
+              {showWarranty && (
+                <td className="border border-gray-400 px-2 py-1 text-center align-middle text-[15px] font-bold">
+                  {it.warranty_quantity > 0 ? it.warranty_quantity : <span className="text-gray-300">—</span>}
+                </td>
+              )}
             </tr>
           ))}
         </tbody>

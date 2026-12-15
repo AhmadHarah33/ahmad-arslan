@@ -13,6 +13,7 @@ import { useT } from "@/lib/i18n/provider";
 import { toast, toastErr } from "@/lib/toast";
 import PendingBadge from "@/components/pending-badge";
 import { OrderBar, OrderModal, OrderHistoryModal } from "./order-list";
+import { SellModal, SalesHistoryModal, OpenDot } from "./sale";
 import { photoUrl } from "@/lib/storage";
 import { formatAmount } from "@/lib/money";
 import PhotoLightbox from "./photo-lightbox";
@@ -96,12 +97,18 @@ export default function SparePartsView({
   parts,
   brandFilter,
   initialQuery = "",
+  openSales = 0,
+  autoOpen = "",
 }: {
   profile: Profile;
   companies: Company[];
   parts: SparePart[];
   brandFilter: string;
   initialQuery?: string;
+  /** Sales still waiting for the accountant (head and organizer). */
+  openSales?: number;
+  /** "sales" opens Past sales straight away (the Home reminder links here). */
+  autoOpen?: string;
 }) {
   const t = useT();
   const router = useRouter();
@@ -176,6 +183,8 @@ export default function SparePartsView({
   const [picked, setPicked] = useState<Record<string, number>>({});
   const [orderModal, setOrderModal] = useState(false);
   const [historyModal, setHistoryModal] = useState(false);
+  const [sellModal, setSellModal] = useState(false);
+  const [salesModal, setSalesModal] = useState(autoOpen === "sales" && isManager(profile));
 
   const orderLines = useMemo(
     () =>
@@ -445,6 +454,11 @@ export default function SparePartsView({
           </svg>
           {t("tasks.new")}
         </button>
+        {manager && (
+          <button className="btn-ghost h-8 shrink-0 gap-1.5 px-3 py-0 text-[13px]" onClick={() => setSellModal(true)}>
+            {t("sale.sell")}
+          </button>
+        )}
       </div>
 
       {/* Search, then the less-used tools */}
@@ -487,6 +501,15 @@ export default function SparePartsView({
           <>
             <button className={tool} onClick={() => setHistoryModal(true)}>
               {t("order.history")}
+            </button>
+            <button className={tool} onClick={() => setSalesModal(true)}>
+              {t("sale.history")}
+              {openSales > 0 && (
+                <span className="inline-flex items-center gap-1 text-[12px] tabular-nums text-ink-faint">
+                  <OpenDot />
+                  {openSales}
+                </span>
+              )}
             </button>
             <button
               aria-pressed={ordering}
@@ -827,6 +850,26 @@ export default function SparePartsView({
 
       {historyModal && (
         <OrderHistoryModal parts={parts} canEdit={manager} onClose={() => setHistoryModal(false)} />
+      )}
+
+      {sellModal && (
+        <SellModal
+          parts={parts}
+          onClose={() => setSellModal(false)}
+          onSaved={() => {
+            setSellModal(false);
+            router.refresh();
+          }}
+        />
+      )}
+
+      {salesModal && (
+        <SalesHistoryModal
+          parts={parts}
+          isHead={profile.role === "head"}
+          onClose={() => setSalesModal(false)}
+          onChanged={() => router.refresh()}
+        />
       )}
 
       {lightbox && (

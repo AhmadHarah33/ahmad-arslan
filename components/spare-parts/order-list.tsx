@@ -123,6 +123,37 @@ export function OrderBar({
   );
 }
 
+// "How many of these are under warranty": a small quiet number next to the
+// quantity, empty when none.
+function WarrantyInput({
+  value,
+  max,
+  onChange,
+}: {
+  value: number;
+  max: number;
+  onChange: (n: number) => void;
+}) {
+  const t = useT();
+  return (
+    <label className="flex shrink-0 items-center gap-1.5 text-[12px] text-ink-faint">
+      <span className="hidden sm:inline">{t("order.warranty")}</span>
+      <input
+        type="number"
+        inputMode="numeric"
+        min={0}
+        max={max}
+        placeholder="0"
+        aria-label={t("order.warrantyQty")}
+        title={t("order.warrantyQty")}
+        className="h-8 w-14 rounded-md border-0 bg-surface-soft px-2 text-right text-sm tabular-nums text-ink outline-none placeholder:text-ink-faint focus:ring-2 focus:ring-brand-600/30"
+        value={value || ""}
+        onChange={(e) => onChange(Math.max(0, Math.min(max, Math.floor(Number(e.target.value) || 0))))}
+      />
+    </label>
+  );
+}
+
 // Final review step: supplier / notes, PDF language, then save + download.
 export function OrderModal({
   brandId,
@@ -143,6 +174,8 @@ export function OrderModal({
   const [supplier, setSupplier] = useState("");
   const [notes, setNotes] = useState("");
   const [busy, setBusy] = useState(false);
+  // How many pieces of each line are claimed under warranty (by part id).
+  const [warranty, setWarranty] = useState<Record<string, number>>({});
 
   async function submit() {
     if (busy) return;
@@ -152,7 +185,11 @@ export function OrderModal({
         company_id: brandId,
         supplier,
         notes,
-        lines: lines.map((l) => ({ spare_part_id: l.part.id, quantity: l.quantity })),
+        lines: lines.map((l) => ({
+          spare_part_id: l.part.id,
+          quantity: l.quantity,
+          warranty_quantity: Math.min(l.quantity, warranty[l.part.id] ?? 0),
+        })),
       });
       if (res.error || !res.id) {
         toastErr(res.error ?? "Could not save the order list.");
@@ -220,6 +257,11 @@ export function OrderModal({
                 {part.part_number || "—"}
               </span>
               <span className="min-w-0 flex-1 truncate text-ink">{part.name}</span>
+              <WarrantyInput
+                max={quantity}
+                value={warranty[part.id] ?? 0}
+                onChange={(n) => setWarranty((w) => ({ ...w, [part.id]: n }))}
+              />
               <span className="font-bold tabular-nums text-ink">× {quantity}</span>
             </li>
           ))}
@@ -319,6 +361,7 @@ export function OrderHistoryModal({
                   {[
                     formatDate(r.created_at),
                     `${r.lines} ${t("order.parts")} · ${r.pieces} ${t("order.pieces")}`,
+                    r.warranty > 0 ? `${r.warranty} ${t("order.warranty").toLocaleLowerCase()}` : "",
                     r.supplier,
                   ]
                     .filter(Boolean)
@@ -366,6 +409,7 @@ type EditLine = {
   part_number: string;
   name: string;
   quantity: number;
+  warranty_quantity: number;
 };
 
 // Change a saved list in place: supplier, notes, quantities, remove lines,
@@ -406,13 +450,28 @@ function OrderEditModal({
 
   function setQty(key: string, v: string) {
     const n = Math.max(0, Math.min(100000, Math.floor(Number(v) || 0)));
-    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, quantity: n } : l)));
+    setLines((prev) =>
+      prev.map((l) =>
+        l.key === key ? { ...l, quantity: n, warranty_quantity: Math.min(l.warranty_quantity, n) } : l
+      )
+    );
+  }
+
+  function setWarranty(key: string, n: number) {
+    setLines((prev) => prev.map((l) => (l.key === key ? { ...l, warranty_quantity: n } : l)));
   }
 
   function add(p: SparePart) {
     setLines((prev) => [
       ...prev,
-      { key: `new-${p.id}`, spare_part_id: p.id, part_number: p.part_number, name: p.name, quantity: 1 },
+      {
+        key: `new-${p.id}`,
+        spare_part_id: p.id,
+        part_number: p.part_number,
+        name: p.name,
+        quantity: 1,
+        warranty_quantity: 0,
+      },
     ]);
     setSearch("");
   }
@@ -428,8 +487,8 @@ function OrderEditModal({
         notes,
         lines: lines.map((l) =>
           l.item_id
-            ? { item_id: l.item_id, quantity: l.quantity }
-            : { spare_part_id: l.spare_part_id!, quantity: l.quantity }
+            ? { item_id: l.item_id, quantity: l.quantity, warranty_quantity: l.warranty_quantity }
+            : { spare_part_id: l.spare_part_id!, quantity: l.quantity, warranty_quantity: l.warranty_quantity }
         ),
       });
       if (res.error) return toastErr(res.error);
@@ -488,6 +547,11 @@ function OrderEditModal({
                 {l.part_number || "—"}
               </span>
               <span className="min-w-0 flex-1 truncate text-ink">{l.name}</span>
+              <WarrantyInput
+                max={l.quantity}
+                value={l.warranty_quantity}
+                onChange={(n) => setWarranty(l.key, n)}
+              />
               <input
                 type="number"
                 inputMode="numeric"

@@ -335,3 +335,10 @@ Migration `20261202000000_service_reports.sql` (additive; applied to live on 202
 - `overtime_entries` (migration `20261204000000_overtime_and_report_photos.sql`, applied to live after backup `backups/mars-20261204-213117.sql`). Page `/overtime`. Engineers add their own (pending, editable until decided); only the head approves/rejects (reason required) — enforced by trigger `overtime_guard` + RLS. Minutes computed in the DB (end < start = past midnight). Bell notifications `overtime_new` (to heads) and `overtime_approved/rejected` (to the engineer).
 - Report templates have a `photos` field type. Files in private bucket `report-photos` under `<report id>/`; insert only while the report is a draft; no delete policy. Signed links via `lib/report-photos.ts` (rewrites the internal origin to the public one on the server).
 - Phone: bottom bar is 5 icons without labels (Home, Tasks, Service, Customers, Parts). `components/mobile-drawer.tsx`: right-side menu opened by swiping left in the middle band of the screen or tapping the avatar (replaces the avatar dropdown). Swipes on horizontal scrollers, inputs, canvas, or while a modal is open are ignored.
+
+## Gaps audit — 2026-12-15
+See `docs/APP-GAPS-AUDIT.md`: spare-parts "Order list" / "Past orders" buttons are manager-only (engineers never see them); task_comments and task_templates tables have no UI.
+
+## Parts sales + order warranty — added 2026-12-15
+Details in `docs/PLAN_PARTS_WARRANTY_AND_SALES.md`. Tables `buyers`, `part_sales`, `part_sale_items`
+(+ `order_list_items.warranty_quantity`), RPC `save_part_sale`, numbers SL-YYYY-NNNN. Migration applied to live.
