@@ -123,3 +123,5 @@ Known limits / not done:
 - A buyer is not yet promotable to a customer with one click.
 - Sales do not appear in a customer's history.
 - Engineers see none of it (by decision).
+
+**Deployed to live 2026-12-15** (commit 9e71b3c): backup first, then build, restart on port 3000.
